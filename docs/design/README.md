@@ -1,7 +1,9 @@
 # searchart design
 
 A news search engine: a free-text query returns 5 news articles (title, url, source, date), ranked.
-The statement is in [`ENONCE.md`](../../ENONCE.md). The depth goes into the offline data pipeline.
+The exercise leaves open how news is collected, how a query is understood and how results are
+ranked. It asks to go deep where it matters for the role, here data engineering, and to say what was
+left out. The depth goes into the offline data pipeline.
 
 | Block | File | Status |
 |---|---|---|

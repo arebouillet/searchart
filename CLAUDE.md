@@ -1,6 +1,7 @@
 # searchart: rules for coding agents
 
-A news search engine built as a take-home exercise (statement in `ENONCE.md`).
+A news search engine built as a take-home exercise. The statement is in `ENONCE.md`, kept local and
+git-ignored. The design is in `docs/design/`.
 The depth goes into the offline data pipeline: sourcing → processing → dedup → enrichment → indexing.
 The online part (`/search`) stays simple, and its quality is measured.
 
