@@ -8,7 +8,7 @@ search and a vector search over the snapshot. No LLM runs at query time.
 ## What the source spike showed
 
 The spike ran BM25 only: 30 queries, LLM judges, top 5 after merging identical titles (see
-[Sourcing § 2](01-sourcing.md#2-why-gdelt)).
+[Sourcing § 1](01-sourcing.md#1-two-datasets-compared-gdelt-chosen)).
 
 | Finding | Number | Consequence |
 |---|---|---|

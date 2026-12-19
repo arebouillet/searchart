@@ -7,10 +7,11 @@ left out. The depth goes into the offline data pipeline.
 
 | Block | File | Status |
 |---|---|---|
-| Sourcing | [01-sourcing.md](01-sourcing.md) | Source decided, pipeline proposed |
+| Sourcing | [01-sourcing.md](01-sourcing.md) | Decided; embeddings wait for Retrieval |
 | Storage | [02-storage.md](02-storage.md) | Work in progress: benchmark running |
 | Retrieval | [03-retrieval.md](03-retrieval.md) | Work in progress |
 | Ranking | [04-ranking.md](04-ranking.md) | Work in progress |
+| Appendix | [appendix.md](appendix.md) | Details and measurements, for readers who want to dig further |
 
 Statuses used in every file:
 - **Decided** means the author decided it.
@@ -72,7 +73,7 @@ flowchart LR
 | Retrieval | Turn a query into a scored candidate set | Query and snapshot | Candidates with their BM25 and vector scores |
 | Ranking | Order the candidates, collapse duplicates, keep 5 | Candidates | 5 results |
 
-**Proposed: where the earlier pipeline stages live.** Processing, dedup and enrichment run offline,
+**Decided: where the earlier pipeline stages live.** Processing, dedup and enrichment run offline,
 so they belong to Sourcing, which hands Storage clean documents. Collapsing duplicates at query
 time belongs to Ranking.
 
@@ -81,16 +82,15 @@ time belongs to Ranking.
 Sourcing writes **one Parquet file of upserts per batch** (its gold layer, Decided), keyed by the
 normalized URL. An upsert inserts a document, or updates it when its key already exists. Storage
 loads these files. The raw batches (bronze) are always kept. The document schema is in
-[01-sourcing.md § Output contract](01-sourcing.md#7-output-contract-to-storage). The upserts are
-**order-independent**: an article's names (from the GKG) may arrive before or after the article
-itself (from the Article List). Replaying the batches in any order must give the same final state.
+[01-sourcing.md § 4](01-sourcing.md#4-what-storage-receives). Each document arrives complete,
+with its GKG names. A later batch only updates the size of a story when it gets new copies.
 
 ## Cross-cutting
 
 - **Evaluation.** Every choice is backed by a measurement. The test searches are written before
   looking at the data, and each result is judged without knowing which option produced it. The
   choice of the source is the first example: see
-  [01-sourcing.md § Why GDELT](01-sourcing.md#2-why-gdelt).
+  [01-sourcing.md § 1](01-sourcing.md#1-two-datasets-compared-gdelt-chosen).
 - **Configuration.** The date window, the embedding model and the prompt versions live in one config
   file. The snapshot records them.
 - **Observability.** Every run writes a report: files, rows kept and dropped by reason, join rate,

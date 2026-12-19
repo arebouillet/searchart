@@ -10,9 +10,9 @@ date as batches arrive. It is what ships to reviewers as the snapshot.
 
 | # | Requirement | Where it comes from |
 |---|---|---|
-| R1 | Order-independent, idempotent upserts keyed by `url_norm` | [Sourcing contract](01-sourcing.md#7-output-contract-to-storage) |
-| R2 | A document's names can arrive before or after the document, and the BM25 index must reflect them | [Sourcing § 4.4](01-sourcing.md#44-join-article-list--gkg) |
-| R3 | `cluster_size` is updated when a story grows | [Sourcing § 4.5](01-sourcing.md#45-dedup) |
+| R1 | Idempotent upserts keyed by `url_norm`: loading a batch twice changes nothing | [Sourcing § 4](01-sourcing.md#4-what-storage-receives) |
+| R2 | A document arrives complete, names included; no late fields to merge | [Sourcing § 4](01-sourcing.md#4-what-storage-receives) |
+| R3 | `cluster_size` is updated when a story grows | [Sourcing § 3](01-sourcing.md#3-every-15-minutes) |
 | R4 | BM25 over three fields (title, description, names), with separate weights | Source spike |
 | R5 | Vector top-k, with filters on date and domain | [Retrieval](03-retrieval.md) |
 | R6 | Duplicates collapsed by `cluster_id` at query time, in the store or in the application | [Ranking](04-ranking.md) |
