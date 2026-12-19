@@ -68,7 +68,7 @@ flowchart LR
 | Block | Responsibility | Input | Output |
 |---|---|---|---|
 | Sourcing | Acquire the GDELT files and keep them raw. Parse, clean, join the two datasets, deduplicate, enrich | GDELT servers | Document upserts, batch by batch |
-| Storage | Persist documents. Maintain the BM25 and vector indexes incrementally | Document upserts | The snapshot: file(s) plus checksum |
+| Storage | Persist documents. Maintain the BM25 (keyword) and vector (embedding) indexes incrementally | Document upserts | The snapshot: file(s) plus checksum |
 | Retrieval | Turn a query into a scored candidate set | Query and snapshot | Candidates with their BM25 and vector scores |
 | Ranking | Order the candidates, collapse duplicates, keep 5 | Candidates | 5 results |
 
@@ -79,17 +79,18 @@ time belongs to Ranking.
 ### Contract between Sourcing and Storage
 
 Sourcing writes **one Parquet file of upserts per batch** (its gold layer, Decided), keyed by the
-normalized URL. Storage loads these files. The raw batches (bronze) are always kept. The document schema is in
+normalized URL. An upsert inserts a document, or updates it when its key already exists. Storage
+loads these files. The raw batches (bronze) are always kept. The document schema is in
 [01-sourcing.md § Output contract](01-sourcing.md#7-output-contract-to-storage). The upserts are
 **order-independent**: an article's names (from the GKG) may arrive before or after the article
 itself (from the Article List). Replaying the batches in any order must give the same final state.
 
 ## Cross-cutting
 
-- **Evaluation.** Every choice is backed by a measurement. Query sets are written from outside
-  sources before the index is searched. Judgments are blind to source and variant, and every score
-  is reported with the bounds that judge disagreements put on it. The source selection is the first
-  example: see [01-sourcing.md § Why GDELT](01-sourcing.md#2-why-gdelt).
+- **Evaluation.** Every choice is backed by a measurement. The test searches are written before
+  looking at the data, and each result is judged without knowing which option produced it. The
+  choice of the source is the first example: see
+  [01-sourcing.md § Why GDELT](01-sourcing.md#2-why-gdelt).
 - **Configuration.** The date window, the embedding model and the prompt versions live in one config
   file. The snapshot records them.
 - **Observability.** Every run writes a report: files, rows kept and dropped by reason, join rate,

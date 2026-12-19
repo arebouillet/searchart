@@ -1,18 +1,45 @@
 # 01 · Sourcing
 
-Sourcing turns GDELT's public files into clean, deduplicated news documents. It hands them to
-Storage as upserts, one 15-minute batch at a time.
+Sourcing downloads one week of news from GDELT, cleans it, groups the copies of the same dispatch,
+and hands the result to Storage, one 15-minute batch at a time.
+
+## In short
+
+- **GDELT** is a free, public feed of the news articles published worldwide, updated every 15
+  minutes. We use two of its datasets, joined on the article URL:
+  - the **Article List**: one line per article, with its title, a short description and a date;
+  - the **GKG** (Global Knowledge Graph): the people, organizations and places that GDELT found
+    in the article's full text.
+- **A batch** is one 15-minute slot of GDELT files. The week is processed batch by batch, in time
+  order, the way a live pipeline would consume it.
+- **Three layers**, the usual bronze / silver / gold (medallion) layout:
+  - **bronze**: the files exactly as downloaded, never modified;
+  - **silver**: parsed and cleaned, English only, the two datasets joined by URL;
+  - **gold**: copies of the same dispatch grouped into stories, ready for Storage.
+- **The output** is one Parquet file of *upserts* per batch. An upsert inserts a document, or
+  updates it when its key, the normalized URL, already exists.
+
+```mermaid
+flowchart LR
+    G["GDELT<br/>storage.googleapis.com"] -->|"fetch, verify<br/>(fetch ledger)"| BR[("<b>bronze</b><br/>raw files as downloaded,<br/>by batch")]
+    BR -->|"parse, clean, English,<br/>join (stateless)"| SI[("<b>silver</b><br/>partial records<br/>by url_norm")]
+    SI -->|"dedup, enrich<br/>(stateful)"| GO[("<b>gold</b><br/>document upserts,<br/>1 file per batch")]
+    GO -->|"load"| ST[("Storage")]
+    RUN["run report"] -.- BR & SI & GO
+```
 
 ## 1. Decisions
+
+Statuses (Decided, Proposed, Work in progress) are defined in the [README](README.md).
 
 | # | Decision | Status |
 |---|---|---|
 | S1 | One source, **GDELT**, through two of its datasets joined by URL: the **Article List** (title, description) and the **GKG 2.1** (names extracted from the full text) | Decided |
 | S2 | English only | Decided |
-| S3 | One week of news, taken once. The window (7 full UTC days) applies to the **collection slot**, that is when GDELT saw the article. It is fixed in the config and stated in the README | Decided; dates still to set |
+| S3 | One week of news, taken once. The window (7 full UTC days) applies to the **collection slot**, that is when GDELT saw the article. It is fixed in the config and stated in the README | Decided (exact dates: open question 1) |
 | S4 | The week is ingested as a replay of the source's 15-minute batches, as in production | Decided |
 | S5 | Raw files are always kept as downloaded, grouped by batch, so every later step can be rerun without downloading again | Decided |
-| S6 | No crawling of article pages: title, description and names are the indexed text | Proposed (spike: § 2) |
+| S6 | No crawling of article pages: title, description and names are the indexed text | Proposed (measured: § 2) |
 | S7 | Sourcing hands Storage **one Parquet file of upserts per batch**, keyed by the normalized URL | Decided |
 | S8 | Upserts are partial and order-independent (merge rules in § 4.4) | Proposed |
 | S9 | Dedup runs offline in Sourcing; collapsing duplicates at query time belongs to Ranking | Proposed |
@@ -22,40 +49,67 @@ Storage as upserts, one 15-minute batch at a time.
 
 ## 2. Why GDELT
 
-Two candidates were measured on real data from the same day, 2026-12-18 UTC: GDELT and
-[Common Crawl CC-NEWS](https://commoncrawl.org/blog/news-dataset-available).
+Two free news sources were compared on the same day, 2026-12-18 UTC: GDELT and
+[Common Crawl CC-NEWS](https://commoncrawl.org/blog/news-dataset-available), which archives the
+full HTML of news pages.
 
-| Criterion | GDELT (Article List + GKG) | CC-NEWS |
+| | GDELT (Article List + GKG) | CC-NEWS |
 |---|---|---|
-| English articles per day | 137,460 | 66,145, out of 246,000 HTML pages |
-| Download for one week | ≈ 4 GB (Article List ≈ 0.9 GB, GKG ≈ 3 GB) | ≈ 85 GB of WARC files |
-| Text per article | title, description (93 %), names from the full text (72 % joined) | full text (median 2,200 characters) |
-| Syndicated copies (material for dedup) | 27–30 % of rows share a normalized title with another site | ≈ 2 % |
-| Redistribution | free, including commercial use, with citation ([terms](https://www.gdeltproject.org/about.html)) | limited licence; the text stays the publishers' ([terms](https://commoncrawl.org/terms-of-use)) |
-| Precision at 5, 30 queries | **74–78 %** with title + description | 68–73 % with full text, 65–69 % with title + description |
+| English articles per day | 137,460 | 66,145 |
+| Download for one week | ≈ 4 GB | ≈ 85 GB |
+| Text per article | title, short description (93 % of articles), names from the full text (72 %) | full text |
+| Copies of the same dispatch on other sites | 27–30 % of articles | ≈ 2 % |
+| Licence | free, commercial use included, with citation ([terms](https://www.gdeltproject.org/about.html)) | the text stays the publishers' ([terms](https://commoncrawl.org/terms-of-use)) |
+| **Search quality**, best variant of each (see below) | **74–78 %** | 68–73 % |
 
-**How precision was measured.**
-- 30 queries came from news of 2026-12-18 found on the web, and were frozen before any search.
-- For each source variant, the top 5 comes from a BM25 search, with identical titles merged.
-- Two LLM judges (Claude Haiku and Claude Sonnet) labelled each result blind to source and
-  variant. They agree on 95–98 % of the results.
-- Each range runs from "every disagreement counts as not relevant" to "every disagreement counts
-  as relevant". Per query, GDELT wins 7, CC-NEWS wins 4, and 19 are ties.
+GDELT gives less text per article, but a plain keyword search finds at least as many good articles
+with it, for a download 20 times smaller.
 
-**What the measurement does not cover.**
-- A single day.
-- LLM judges, not yet calibrated against a human sample.
-- Judgments made on title and description only.
-- Recall is not measured.
+### How search quality was measured
 
-The spike code was throwaway and is not in the repo. Its protocol and numbers are recorded here.
+The question: with the text each source gives, does a simple keyword search return the right
+articles?
 
-**The GKG names.** They make no difference on topic queries (73–78 % with them, 74–78 %
-without). On person queries they find 1.6 to 5.2 times more articles. For example, "Jensen Huang"
-matches 125 articles on title and description, 656 with the names. In 24 of 26 articles checked,
-the name really is on the page. Some articles only mention the person indirectly. One found this
-way for "Umar Kremlev": *"European Union Hits Donald Trump Jr.'s Wedding Benefactor With
-Sanctions"*.
+1. **Write the searches first.** 30 searches, taken from news of that day found on the web, for
+   example *"Strait of Hormuz ship attacks Iran"*, *"Apple Micron memory chip deal"* or *"Luigi
+   Mangione sentenced"*. They were written before looking at either source, so they could not be
+   tuned to one of them.
+2. **Search both sources the same way.** The day's articles of each source go into the same
+   keyword search engine (SQLite full-text search with BM25, the standard keyword ranking). For
+   each search, keep the first 5 results. Copies with the same title count once, otherwise one
+   dispatch republished by 10 sites would fill the 5 places.
+3. **Judge each result.** The question asked: *is this article about the search's topic, not just
+   mentioning it?* Two LLMs, Claude Haiku and Claude Sonnet, answered it for each of the 428
+   articles, without knowing which source they came from. They agree on 95 % of them.
+4. **Score.** The score is the share of relevant results in the top 5 (precision at 5). 30
+   searches × 5 results = 150 results per variant. GDELT title + description: 111 to 117 relevant,
+   so 74–78 %.
+
+**Why a range.** On the 22 articles where the judges disagree or are unsure, the low end counts
+the result as wrong and the high end as right. The true value lies in between.
+
+**Each variant: the text that was searched.**
+
+| Text searched | GDELT | CC-NEWS |
+|---|---|---|
+| Title + description | **74–78 %** | 65–69 % |
+| Plus the GKG names (GDELT) or the full text (CC-NEWS) | 73–78 % | 68–73 % |
+
+GDELT does as well or better than CC-NEWS full text on 25 of the 30 searches.
+
+**Limits.**
+- One day only.
+- The judges are LLMs, not yet checked against a human sample.
+- The judges saw the title and description, not the whole page.
+- It measures whether the 5 results are good, not whether every good article was found (recall).
+
+The experiment code was throwaway and is not in the repo. Its method and numbers are recorded here.
+
+**What the GKG names add.** They do not change the score above. They matter for searches on a
+person: *"Jensen Huang"* finds 125 articles on title and description, 656 with the names. Checked
+on the page, the name is really there in 24 of 26 articles. Some of these articles only mention the
+person in the body: for *"Umar Kremlev"*, the names find *"European Union Hits Donald Trump Jr.'s
+Wedding Benefactor With Sanctions"*, whose title never names him.
 
 ## 3. Inputs
 
@@ -70,11 +124,13 @@ Sanctions"*.
 | Documentation | [announcement](https://blog.gdeltproject.org/announcing-the-gdelt-article-list-rss-feed/) | [codebook](http://data.gdeltproject.org/documentation/GDELT-Global_Knowledge_Graph_Codebook-V2.1.pdf) |
 
 **Traps measured during the study.**
-- **The CDN caches 404s for an hour.** A request made before a file is published caches the 404
-  on `data.gdeltproject.org` for everyone, for one hour. Read from
-  `storage.googleapis.com/data.gdeltproject.org/...` instead.
-- **The manifest runs ahead of the CDN.** The GKG manifest (`lastupdate.txt`) can list files that
-  the CDN still answers with 404. Over 13 days, no 15-minute slot was actually missing.
+- **The CDN caches 404s for an hour.** `data.gdeltproject.org` sits behind a cache. A request made
+  a minute before a file is published caches the 404, and the file then stays invisible to everyone
+  for an hour. Read from `storage.googleapis.com/data.gdeltproject.org/...` instead, which has no
+  such cache.
+- **The manifest runs ahead of the CDN.** The GKG manifest (`lastupdate.txt`, the list of published
+  files with their size and md5) can list files that the CDN still answers with 404. Over 13 days,
+  no 15-minute slot was actually missing.
 - **The Article List has no manifest.** Its files are found by trying each minute, a 404 meaning
   no file.
 - **The `date` field mixes two meanings.** It is the publication time when GDELT found one, else
@@ -84,25 +140,21 @@ Sanctions"*.
 
 ## 4. Pipeline
 
-```mermaid
-flowchart LR
-    G["GDELT<br/>storage.googleapis.com"] -->|"fetch, verify<br/>(fetch ledger)"| BR[("<b>bronze</b><br/>raw files as downloaded,<br/>by batch")]
-    BR -->|"parse, clean, English,<br/>join (stateless)"| SI[("<b>silver</b><br/>partial records<br/>by url_norm")]
-    SI -->|"dedup, enrich<br/>(stateful)"| GO[("<b>gold</b><br/>document upserts,<br/>1 file per batch")]
-    GO -->|"load"| ST[("Storage")]
-    RUN["run report"] -.- BR & SI & GO
-```
+The diagram is in [In short](#in-short).
 
 **A batch is one 15-minute slot** `T`. It holds the GKG file stamped `T` and the Article List files
 stamped within `[T, T + 15 min)`. The slot is assigned when a file lands in bronze, so a bronze
 batch is self-contained and can be replayed on its own. The join (§ 4.4) does not depend on this
 mapping.
 
+**An article's observation time, `first_seen_at`,** is the slot in which GDELT first listed it. It
+is the time used by the date window (S3) and by dedup (§ 4.5).
+
 ### 4.0 Layers (Decided)
 
 | Layer | Content | Granularity | Rule |
 |---|---|---|---|
-| **bronze** | The raw files exactly as downloaded (`.gz`, `.zip`), all languages | `data/bronze/slot=<T>/{gal,gkg}/` | Never modified; checksum in the fetch ledger |
+| **bronze** | The raw files exactly as downloaded (`.gz`, `.zip`), all languages | `data/bronze/slot=<T>/{gal,gkg}/` (`gal` = Article List) | Never modified; checksum in the fetch ledger |
 | **silver** | Parsed, cleaned and normalized (§ 4.3), English only, Article List and GKG turned into partial records keyed by `url_norm` (§ 4.4). Lineage columns: source file, slot, line number | One Parquet per batch | **Stateless**: a batch's silver depends only on that batch |
 | **gold** | Document upserts with story clusters (§ 4.5) and enrichments (§ 4.6): the contract with Storage | One Parquet per batch | **Stateful**: dedup reads the clusters built by earlier batches |
 
@@ -129,8 +181,8 @@ without redoing the cleaning.
 
 ### 4.2 Parse: bronze → silver
 
-- Silver reads the raw files of a batch directly. Parsing them is cheap: in the study, parsing a
-  whole day of both datasets and building four search indexes took 22 s in total.
+- Silver reads the raw files of a batch directly. Parsing is cheap: under 25 s for a whole day of
+  both datasets in the study.
 - Malformed lines are counted and skipped, never fatal.
 - Article List rows outside `lang == "en"` are dropped.
 - The silver schema is versioned.
@@ -142,10 +194,10 @@ without redoing the cleaning.
 | `url_norm` (primary key) | Lowercase host, strip `www.`, drop the fragment and tracking parameters (`utm_*`, `fbclid`, `gclid`…), strip the trailing `/` | Proposed |
 | `title` | HTML-unescape and trim. The display title stays as published | Proposed |
 | `title_key` | Lowercase, strip the « - Site Name » suffix, collapse punctuation. Used by dedup | Proposed |
-| `description` | HTML-unescape. Emptied when the same text appears on many URLs of one domain (site boilerplate) | Proposed; threshold to measure |
+| `description` | HTML-unescape. Emptied when the same text appears on many URLs of one domain, like a site slogan (boilerplate) | Proposed; threshold to measure |
 | `published_at` | The GKG precise publication time, else the Article List `date`. `published_at_source` records which one | Proposed |
-| `is_stale` | `first_seen_at − published_at > 72 h`: an old article that resurfaced, like the 2018 one. Kept, and flagged for Ranking. Measured: GDELT sees an article a median 2.0–2.4 h after publication, 87–91 % within 6 h, and 1.1 % more than 7 days later | Proposed |
-| Noise | Measure first, then a short, justified domain blocklist (betting promotion pages showed up in the spike) | Work in progress |
+| `is_stale` | `first_seen_at − published_at > 72 h`: an old article that resurfaced, like the 2018 one. A separate threshold from the dedup window. Kept, and flagged for Ranking. Measured: GDELT sees an article a median 2.0–2.4 h after publication, 87–91 % within 6 h, and 1.1 % more than 7 days later | Proposed |
+| Noise | Measure first, then a short, justified domain blocklist (betting promotion pages showed up in the source comparison) | Work in progress |
 
 ### 4.4 Join: Article List ↔ GKG (silver)
 
@@ -171,53 +223,50 @@ the number of times a URL is seen.
 - **For text fields seen twice with different values** (title, description), the sighting with the
   earliest `first_seen_at` wins. Ties are broken by source file name. This choice is arbitrary, but
   deterministic.
-- **`cluster_size` keeps the maximum.** A story only grows, so loading its size updates in any
-  order gives the same final value.
+- **`cluster_size` (the number of copies of a story, § 4.5) keeps the maximum.** A story only
+  grows, so loading its size updates in any order gives the same final value.
 - **The run report counts** the URLs seen more than once and how many of them changed a field.
 
 ### 4.5 Dedup: silver → gold
 
-**Decided: incremental dedup.**
+**In one sentence.** Two articles are copies of the same dispatch when their cleaned titles are
+identical and GDELT saw both within 72 h of the first copy. Each group of copies is a *story*
+(cluster), with an id, a size and one representative article.
+
+**How it runs (Decided).**
 - Batches are processed in slot order.
-- A state persisted between batches maps each recent `title_key` to its cluster, with the time the
-  cluster was created.
-- A new article either joins a cluster or opens one. Clusters already emitted are never
-  recomputed: only their size grows. That update goes out in the gold of the current batch.
+- A state kept between batches maps each recent `title_key` to its story.
+- A new article joins a story or opens a new one. A story already sent to Storage is never
+  recomputed: only its size grows, and the new size goes out in the gold of the current batch.
 
-**Decided: the window uses the observation time (`first_seen_at`), not the publication time.**
-This is the classic choice between ingestion time and event time.
-- The observation time exists for every article; a precise publication time exists for 55 %.
-  Elsewhere the "publication" date already falls back to the observation time.
-- Batches are processed in observation order, so the window is always complete, with no late data
-  to handle.
-- The two times are close: GDELT sees an article a median 2.0–2.4 h after publication. That gap
-  is negligible against 72 h.
-- The publication time keeps the roles where it matters: recency in Ranking, and `is_stale`.
+**Which time (Decided): the observation time, not the publication time.** In streaming terms,
+ingestion time rather than event time.
+- Every article has an observation time; only 55 % have a precise publication time.
+- Batches arrive in observation order, so no late article can land in a window already closed.
+- The two times are close: GDELT sees an article a median 2.0–2.4 h after publication, small
+  against 72 h.
+- The publication time is still used where it matters: recency in Ranking, and `is_stale`.
 
-**Detail still Work in progress.** It gets its own design pass, because it is one of the deep
-parts. The principles so far:
+**The three levels.** The details get their own design pass.
 
-1. **Exact URL.** `url_norm` is the key, so a URL is stored once.
-2. **Syndicated copies: the same dispatch, not the same topic.** An article joins a cluster when
-   two conditions hold:
-   - its `title_key` is identical to the cluster's;
-   - it was seen by GDELT (`first_seen_at`) within **72 h of the cluster's first article**.
+| Level | Catches | Rule | Status |
+|---|---|---|---|
+| 1. Same URL | the same page seen twice | `url_norm` is the key, so a page is stored once | Decided |
+| 2. Same dispatch | a wire story republished by other sites | identical `title_key`, seen within 72 h of the story's first article | Decided; generic-title guard Proposed |
+| 3. Same story, other headline | two outlets writing up the same event | near-duplicate title + description (for example MinHash), confirmed by shared names | Work in progress |
 
-   Measured: 27–30 % of rows share a title key with another site, in clusters of up to 80 copies.
-   The window is counted from the first article, not slid along the latest copy. A sliding window
-   would chain a title that recurs every day into one endless cluster. 72 h is a starting value:
-   copies arrive within hours (13 % of rows within 15 min, 25 % within 1 h, 33 % within 6 h 45,
-   ≈ 35–40 % within a week).
+**Measured for level 2.**
+- 27–30 % of articles share their title with another site, up to 80 copies of one dispatch.
+- Copies arrive fast: 13 % of articles within 15 min, 25 % within 1 h, 33 % within 6 h 45,
+  ≈ 35–40 % within a week. 72 h is a safe starting value, to check on the real week.
+- The 72 h count from the story's first article. If they restarted at each new copy, a title that
+  comes back every day would chain into one endless story.
+- Generic titles ("Live updates", "Daily roundup") are not grouped on the title alone. The guard is
+  to define; the experiment ignored titles under 25 characters.
 
-   **Generic titles.** Titles that are too short or too generic ("Live updates", "Daily roundup")
-   are not clustered on the title alone. The guard is to define; the spike ignored titles under
-   25 characters. Status: Proposed.
-3. **Same story, different headline.** Near-duplicates on title + description, for example with
-   MinHash. The GKG names confirm a match: on title-duplicate pairs, persons and organizations
-   overlap by Jaccard ≥ 0.5 in 91–93 % of cases, against 0.1 % on random pairs.
-
-The output is `cluster_id`, `cluster_size` and a representative for each cluster. When a new
-article joins an existing cluster, Sourcing emits an update of that cluster's size.
+**Measured for level 3.** Two copies of the same dispatch share at least half of their people and
+organizations in 91–93 % of cases, against 0.1 % for two random articles. The names can therefore
+confirm a match.
 
 ### 4.6 Enrich (gold)
 
@@ -291,9 +340,9 @@ document per `url_norm`. Field list: Proposed, to align with [02-storage.md](02-
 
 - **Continuous ingestion and scheduling.** The pipeline consumes batches, so it could run every
   15 minutes; it is run once on a fixed week.
-- **Crawling article pages.** The spike shows title + description + names match full text for
-  precision. It would also mean fetching ≈ 1 M pages, some of them blocked or paywalled. On a
-  sample of 40 pages, 75 % could be fetched.
+- **Crawling article pages.** The source comparison (§ 2) shows that title + description + names
+  do as well as the full text. Crawling would also mean fetching ≈ 1 M pages, some of them blocked
+  or paywalled: on a sample of 40 pages, 75 % could be fetched.
 - **Other languages.** GDELT has a translated stream, with titles left in their original language.
 - **CC-NEWS.** Measured and set aside: see § 2.
 - **GDELT Web NGrams 3.0.** It holds text fragments around every word, but weighs ≈ 50 GB a week.
@@ -306,4 +355,4 @@ document per `url_norm`. Field list: Proposed, to align with [02-storage.md](02-
 3. Whether to index URLs seen only in the GKG.
 4. The thresholds for boilerplate descriptions and the noise blocklist.
 5. The near-duplicate method for dedup level 3, and its time window.
-6. Whether to keep the spike's 30 queries and their labels as the seed of the evaluation set.
+6. Whether to keep the 30 searches of § 2 and their judgments as the seed of the evaluation set.
