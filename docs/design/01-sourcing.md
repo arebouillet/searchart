@@ -60,12 +60,12 @@ full HTML of news pages.
 | Text per article | title, short description (93 % of articles), names from the full text (74 %) | full text |
 | Copies of the same dispatch on other sites | 27–30 % of articles | ≈ 2 % |
 | Licence | free, commercial use included, with citation ([terms](https://www.gdeltproject.org/about.html)) | the text stays the publishers' ([terms](https://commoncrawl.org/terms-of-use)) |
-| **Search quality**, best variant of each (see below) | **74–78 %** | 68–73 % |
+| **Search quality with this dataset**, best variant (see below) | **74–78 %** | 68–73 % |
 
 GDELT gives less text per article, but a plain keyword search finds at least as many good articles
 with it, for a download 20 times smaller.
 
-### How search quality was measured
+### How well each dataset serves search
 
 The question: with the text each source gives, does a simple keyword search return the right
 articles?
