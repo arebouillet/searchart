@@ -7,10 +7,10 @@ left out. The depth goes into the offline data pipeline.
 
 | Block | File | Status |
 |---|---|---|
-| Sourcing | [01-sourcing.md](01-sourcing.md) | Decided; embeddings wait for Retrieval |
-| Storage | [02-storage.md](02-storage.md) | Work in progress: benchmark running |
-| Retrieval | [03-retrieval.md](03-retrieval.md) | Work in progress |
-| Ranking | [04-ranking.md](04-ranking.md) | Work in progress |
+| Sourcing | [01-sourcing.md](01-sourcing.md) | Decided |
+| Storage | [02-storage.md](02-storage.md) | Decided |
+| Retrieval | [03-retrieval.md](03-retrieval.md) | Decided; embedding model to measure |
+| Ranking | [04-ranking.md](04-ranking.md) | Decided; boost weights to set on the evaluation set |
 | Appendix | [appendix.md](appendix.md) | Details and measurements, for readers who want to dig further |
 
 Statuses used in every file:
@@ -33,9 +33,10 @@ publication date.
 }
 ```
 
-- The JSON shape above is **Proposed**.
-- **Work in progress:** the web framework, the latency target, whether to show a snippet or the
-  duplicate count, and the behaviour on an empty or nonsense query.
+- **Decided:** exactly these 4 fields per result, served with FastAPI, p95 ≤ 150 ms server side.
+  More fields (story size, a snippet) may come later.
+- **Proposed:** an empty query is rejected (422); a query with few matches returns fewer than 5
+  results.
 
 ## Constraints (Decided)
 
@@ -69,7 +70,7 @@ flowchart LR
 | Block | Responsibility | Input | Output |
 |---|---|---|---|
 | Sourcing | Acquire the GDELT files and keep them raw. Parse, clean, join the two datasets, deduplicate, enrich | GDELT servers | Document upserts, batch by batch |
-| Storage | Persist documents. Maintain the BM25 (keyword) and vector (embedding) indexes incrementally | Document upserts | The snapshot: file(s) plus checksum |
+| Storage | Persist documents, the BM25 (keyword) index and the vectors, batch by batch | Document upserts | The snapshot: file(s) plus checksum |
 | Retrieval | Turn a query into a scored candidate set | Query and snapshot | Candidates with their BM25 and vector scores |
 | Ranking | Order the candidates, collapse duplicates, keep 5 | Candidates | 5 results |
 

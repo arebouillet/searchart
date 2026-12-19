@@ -69,7 +69,7 @@ of 12:00–12:15 and the GKG file stamped 12:15. Sourcing then:
    `url_norm`;
 3. **gold:** groups the copies of the same dispatch into stories, and writes one file for Storage.
 
-Embeddings will be added to gold once Retrieval has chosen a model (Work in progress).
+Gold also carries one embedding per article, of title + description ([Retrieval § 3](03-retrieval.md#3-embedding-model)).
 
 **Copies.** A wire story is republished by many sites: 27–30 % of the articles share their title
 with another one. Two articles are copies when their cleaned titles are identical and GDELT saw
@@ -100,6 +100,7 @@ One Parquet file per batch. Each row inserts or updates (*upserts*) one document
 | `names`, `persons`, `organizations`, `locations` | GKG |
 | `first_seen_at` | the batch slot |
 | `cluster_id`, `cluster_size` | grouping of copies |
+| `embedding` | title + description, model chosen in Retrieval |
 
 A batch waits for its GKG file, so each document arrives with all its fields at once. A later
 batch only updates `cluster_size`, when a story gets new copies.

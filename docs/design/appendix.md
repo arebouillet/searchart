@@ -72,3 +72,115 @@ files stamped 12:00 and 12:15.
 
 The Article List starts between 2019-01-01 (no file) and 2020-01-01 (files present). The GKG has
 96 of 96 slots on 2026-06-01.
+
+## Storage
+
+Labels: **M** = measured on 2026-12-19, **E** = estimated, **A** = assumed, **D** = from a
+documentation page (URL given).
+
+### Setup (M)
+
+| Item | Value |
+|---|---|
+| Machine | Apple M4, 10 cores, 16 GB. One query at a time, after a warm-up of 20 queries |
+| Corpus | 1,000,000 docs: 193,764 real (GDELT Article List, English, 18/12, plus one day of CC-NEWS) and 806,236 synthetic (the title of one real doc, the description of another, a random time in the week) |
+| Vectors | model2vec `potion-retrieval-32M` (512 d), randomly projected to 384 d, L2-normalized |
+| Queries | 329: 299 known-item (the first 2–4 content words of a real title) and 30 topical |
+| Incremental test | Bulk load of 984,708 docs, then the 20 last real GDELT 15-minute files replayed one by one, about 795 rows each, 30 of them updates of URLs already loaded. Then the last file replayed again |
+| Versions | Python 3.14.10, SQLite 3.54.1, sqlite-vec 0.1.9, usearch 2.26.6, DuckDB 2.0.1, LanceDB 0.42.1 (pylance 15.0.0), tantivy-py 0.27.0, numpy 2.5.5, Polars 2.2.0 |
+
+Two limits:
+- The synthetic docs repeat real titles, about 4 copies per title. This inflates duplicates in a
+  top 5, and the clusters used here are exact normalized titles.
+- The GKG names are synthetic, 12 per doc. Every number must be measured again on the real week.
+
+### Options compared at 1M docs (M; 2 BM25 fields, each search returns 50 candidates)
+
+| Option | Files | Size | Build | BM25 p50/p95 | k-NN p50/p95 | Hybrid p50/p95 | Hybrid with date filter | k-NN recall* | One batch: write + index upkeep |
+|---|---|---|---|---|---|---|---|---|---|
+| SQLite FTS5 + sqlite-vec f32 | 1 | 2,122 MiB (> 2 GiB) | 55 s | 12 / 36 ms | 270 / 277 ms | 290 / 319 ms | 236 / 272 ms | 0.98 | 180 ms + 2 ms |
+| SQLite FTS5 + sqlite-vec int8 | 1 | 1,037 MiB | 25 s | 12 / 37 ms | 267 / 275 ms | 282 / 309 ms | 216 / 252 ms | 0.97 | 157 ms + 1 ms |
+| SQLite FTS5 + usearch HNSW f16 | 2 | 1,472 MiB | 111 s | 13 / 37 ms | 0.6 / 0.9 ms | 15 / 41 ms | 23 / 57 ms | 0.83 | 230 ms + 567 ms (save) |
+| Tantivy + usearch + SQLite | 44 | 1,440 MiB | 116 s | 0.6 / 1.6 ms | 0.6 / 0.9 ms | 2.3 / 4.9 ms | 2.1 / 3.5 ms | 0.83 | 419 ms + 548 ms |
+| LanceDB (IVF_HNSW_SQ) | 124 | 2,313 MiB | 149 s | 1.8 / 2.9 ms | 1.4 / 1.7 ms | 9.4 / 11.3 ms (built-in: 6.6 / 8.0) | 38 / 41 ms | 0.92 | 44 ms + 1,505 ms (optimize) |
+| DuckDB FTS + VSS HNSW | 1 | 3,349 MiB → 12,962 MiB after 5 batches | 148 s | 38 / 51 ms | 5 / 14 ms | 43 / 52 ms | 159 / 191 ms | 0.82 | 1,827 ms + 1,880 ms (checkpoint) |
+| **Chosen:** SQLite FTS5 (3 fields) + int8 vectors, exact numpy scan | 1 | 1,489 MiB (678 MiB zstd) | ≈ 25 s (sum of the steps) | 19 / 56 ms | 29 / 32 ms | 50 / 86 ms | 60 / 109 ms | 0.994 | 418 ms for 1,000 rows, all included |
+
+\* Plain overlap with the exact top 50. It counts tied vectors (copies) as misses, which is why
+even the exact f32 scan scores 0.98. Recall counted with ties is in the next table.
+
+Every option passed the same checks (M): loading a batch twice leaves the counts unchanged; the
+cluster sizes are right; 92 to 100 % of the replayed docs come back in the top 10 of each search.
+Filtered k-NN on a domain with 417 docs returned the full 50 hits in every option; DuckDB took
+406 ms for it.
+
+### Vector precision and index: recall@50 counted with ties, 1M docs (M)
+
+| Storage | Recall@50 | k-NN p50 / p95 |
+|---|---|---|
+| float32, exact scan (numpy, all threads) | 1.000 | 30 / 36 ms |
+| float16, exact scan | 1.000 | 73 ms one thread, blockwise |
+| int8 (one global scale), exact scan | 0.994 | 29 / 32 ms (dequantized to f32 at startup) |
+| usearch HNSW f16, M = 16, ef 64 / 128 / 256 / 512 / 1024 | 0.77 / 0.85 / 0.90 / 0.91 / 0.93 | 1.2 / 0.8 / 1.3 / 2.4 / 4.4 ms (p50) |
+| LanceDB IVF_HNSW_SQ, default parameters | 0.92 (plain overlap) | 1.4 / 1.7 ms |
+
+On the known-item check, the hybrid top 5 finds the target in 85 % of the queries with exact
+vectors, against 78 % with usearch at ef 128 (M).
+
+### Chosen design, write and read paths at 1M (M)
+
+| Measure | Value |
+|---|---|
+| 1,000 rows from one batch: upsert of docs, vectors and clusters | 418 ms |
+| Same rows loaded again | row, FTS and vector counts unchanged; FTS5 `integrity-check` passes (5.4 s) |
+| Cluster size kept in each `docs` row instead of the `clusters` table | 436 ms per batch (SQLite). This is why `clusters` holds one row per story |
+| Startup: load 1M int8 vectors into RAM | 1.6 s, 1.5 GB as f32 |
+| Hybrid, time per step (p50 / p95) | BM25 19 / 56 ms, k-NN 29 / 32 ms, fusion + fetch + collapse 0.3 / 0.4 ms |
+| Slowest BM25 queries | OR queries on common words (max 140 ms) |
+| Top 5 with at least two copies of one story, without collapse | 269 of 329 queries (pessimistic corpus) |
+| With collapse: queries left with fewer than 5 results, searches of 50 / 100 / 200 | 23 / 13 / 7 of 329 |
+| Known-item success@5, hybrid with collapse | 0.896 |
+| Packaging | zstd −10 in 12 s → 678 MiB; sha256 in 1.4 s; decompression in 1.4 s |
+
+The known-item check needs no labels: the target is the doc the query was cut from. It catches
+broken plumbing but says nothing about relevance. On BM25 alone, known-item success@5 is 0.933 for
+SQLite FTS5, 0.903 for Tantivy, 0.856 for DuckDB and 0.853 for LanceDB (M).
+
+### Polars as a store: probe on one thread (M)
+
+| Use | Result |
+|---|---|
+| Exact k-NN f32, numpy over a RAM matrix, Polars masks for the filters | 38 / 45 ms (40 / 43 ms with a date filter) |
+| Keyword search without an index (`str.count_matches` on every row) | 128 / 150 ms, and not BM25 (no IDF, no length normalization) |
+| Upsert of one batch | 58 ms in memory, then 1.1 s to rewrite the Parquet file (86 MiB): no update in place |
+
+Polars cannot be the store: no inverted index, no ANN index, no upsert on disk. It fits the
+offline pipeline, and the probe showed that an exact scan is fast enough at 1M docs.
+
+### Facts from documentation (D)
+
+| Fact | Source |
+|---|---|
+| FTS5 `bm25()`: k1 = 1.2 and b = 0.75 are hard-coded; one weight per column as extra arguments | https://www.sqlite.org/fts5.html#the_bm25_function |
+| FTS5 external content tables, kept in step by triggers | https://www.sqlite.org/fts5.html#external_content_tables |
+| DuckDB VSS: HNSW persistence is experimental, WAL recovery is not implemented, the whole index is written at each checkpoint, f32 only, the index must fit in RAM | https://duckdb.org/docs/2.0/core_extensions/vss.html |
+| DuckDB FTS: stale after changes unless created with `incremental = 1` | https://duckdb.org/docs/2.0/core_extensions/full_text_search.html |
+| sqlite-vec: ANN (rescore, DiskANN, IVF) only in 0.1.10 alphas (last one 2026-05-18); stable 0.1.9 is brute force | https://github.com/asg017/sqlite-vec/releases |
+| hnswlib: last release 0.8.0 (2023-12), no wheel for Python 3.14 | https://pypi.org/project/hnswlib/ |
+| pg_textsearch: BM25 inside Postgres 17–19 (Postgres option, not measured) | https://github.com/timescale/pg_textsearch |
+| `compression.zstd` is in the standard library of Python 3.14 (import checked, M) | https://docs.python.org/3.14/library/compression.zstd.html |
+
+Observed in the APIs (M): usearch 2.26.6 `Index.search` takes no filter argument; sqlite-vec 0.1.9
+rejects `INSERT OR REPLACE` on `vec0` tables.
+
+### Estimates and assumptions
+
+| Item | Value | Label |
+|---|---|---|
+| Real week, every copy indexed | ≈ 960k docs, so sized for 1M | A, from Sourcing |
+| Storage writes for a week of batches | 672 × ≈ 0.6 s ≈ 7 min, embeddings excluded | E |
+| Exact scan time | grows with the doc count: ≈ 150 ms at 5M | E |
+| Real GKG names | file size and BM25 latency move with their length | A, to measure |
+| Python builds on Linux ship FTS5 | checked on macOS; the API checks at startup | A |
+
+The benchmark scripts were throwaway and are not in the repo.

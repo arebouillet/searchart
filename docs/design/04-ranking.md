@@ -1,22 +1,38 @@
 # 04 · Ranking
 
-> **Work in progress.** This page lists the candidate signals.
+Ranking takes the merged candidates from Retrieval and returns the 5 results of `/search`.
 
-Ranking orders the candidates from Retrieval, collapses duplicates and keeps the top 5.
+## Steps
 
-## Candidate signals
+1. **Relevance first.** Each candidate starts from its RRF score ([Retrieval](03-retrieval.md)).
+2. **Two small boosts**, never strong enough to put a less relevant article first:
+   - **recency:** the newer the article within the week, the larger the bonus; an article published
+     before the week gets none;
+   - **story size:** the more sites carry the story (`cluster_size`), the larger the bonus, on a log
+     scale so that a story with 80 copies does not crush the rest.
+3. **One article per story.** Copies of the same dispatch share a `cluster_id`: only the best-scored
+   copy is kept.
+4. **One article per site.** At most one result per domain in the top 5, so that one network of
+   sites cannot fill it.
+5. **Top 5.** Each result gives `title`, `url`, `source` and `published_at`. If fewer than 5
+   remain, fewer are returned.
 
-| Signal | Source | What we know |
+**How the boosts combine.** `score = RRF × (1 + w_recency × recency + w_size × log(cluster_size))`,
+with `recency` between 0 and 1 over the week. The two weights are set on the evaluation set, with a
+cap so that relevance stays first.
+
+**Why recency stays small.** Over one week every article is recent, so its effect is weak and hard
+to measure; the README says so. In production, with a deeper history, it would matter more.
+
+## Decisions
+
+Statuses are defined in the [README](README.md).
+
+| # | Decision | Status |
 |---|---|---|
-| Text relevance | Retrieval scores | The base signal |
-| Recency | `published_at` | Decided as a signal. Over a one-week window it will be weak and hard to measure, and the README will say so |
-| Story size | `cluster_size` from dedup | Proposed: the number of outlets covering a story as a sign of importance |
-| One result per story | `cluster_id` | Proposed. In the spike, syndicated copies filled the top 5 (12 identical titles over 13 queries) until they were merged |
-| Source diversity | `domain` | Proposed: avoid one network filling the top 5 (`iheart.com` alone makes 7 % of GKG rows) |
-| Stale and noisy pages | `is_stale`, blocklist | Proposed: demote rather than drop |
-
-## Work in progress
-
-- **How signals combine,** and how they are tuned on the evaluation set.
-- **Tie-breaking.**
-- **Whether to expose `cluster_size`** in the API.
+| RA1 | Relevance is the RRF score from Retrieval | Decided |
+| RA2 | One article per story, the best-scored copy | Decided (Sourcing S9) |
+| RA3 | A small recency boost | Decided |
+| RA4 | A small story-size boost | Decided |
+| RA5 | At most one article per domain in the top 5 | Decided |
+| RA6 | Boosts multiply the RRF score; weights set on the evaluation set, capped | Proposed |
