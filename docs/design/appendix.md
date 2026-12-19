@@ -61,3 +61,14 @@ on 22 of them: the low end of each range counts those as not relevant, the high 
 | Copies of a dispatch sharing at least half their people and organizations | 91–93 %, against 0.1 % for two random articles |
 | English articles found in the GKG of the same batch | 74 %, all but one of them in the file stamped at the end of the slot |
 | Article pages that could be fetched, on a sample of 40 | 75 % |
+
+**Backfill check**, slot 12:00 of two past days: Article List files of 12:00–12:15 against the GKG
+files stamped 12:00 and 12:15.
+
+| Day | English articles | Found in the GKG of 12:00 | Found in the GKG of 12:15 |
+|---|---|---|---|
+| 2026-06-01 | 1,756 | 0 % | 65 % |
+| 2020-06-01 | 3,732 | 1 % | 49 % |
+
+The Article List starts between 2019-01-01 (no file) and 2020-01-01 (files present). The GKG has
+96 of 96 slots on 2026-06-01.

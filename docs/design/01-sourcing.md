@@ -77,6 +77,11 @@ both within 72 h of the first copy. Each story keeps its size, which Ranking can
 
 The week is replayed batch by batch, in time order, the way a live pipeline would run.
 
+**Any period can be replayed (backfill).** GDELT keeps all its files: the GKG since 2015, the
+Article List since at least 2020. Changing the dates in the config rebuilds another period with the
+same batches. Checked on two past days: same formats, and the GKG file is still the one stamped at
+the end of the slot. Older periods get fewer names (appendix).
+
 ## 4. What Storage receives
 
 One Parquet file per batch. Each row inserts or updates (*upserts*) one document, keyed by
