@@ -9,13 +9,15 @@ Storage as upserts, one 15-minute batch at a time.
 |---|---|---|
 | S1 | One source, **GDELT**, through two of its datasets joined by URL: the **Article List** (title, description) and the **GKG 2.1** (names extracted from the full text) | Decided |
 | S2 | English only | Decided |
-| S3 | One week of news, taken once. The window (7 full UTC days) is fixed in the config and stated in the README | Decided; dates still to set |
+| S3 | One week of news, taken once. The window (7 full UTC days) applies to the **collection slot**, that is when GDELT saw the article. It is fixed in the config and stated in the README | Decided; dates still to set |
 | S4 | The week is ingested as a replay of the source's 15-minute batches, as in production | Decided |
-| S5 | Raw files are kept as downloaded, so every later step can be rerun without downloading again | Decided |
+| S5 | Raw files are always kept as downloaded, grouped by batch, so every later step can be rerun without downloading again | Decided |
 | S6 | No crawling of article pages: title, description and names are the indexed text | Proposed (spike: § 2) |
-| S7 | Upserts keyed by the normalized URL, and order-independent | Proposed |
-| S8 | Dedup runs offline in Sourcing; collapsing duplicates at query time belongs to Ranking | Proposed |
-| S9 | Polars for parsing and transforms, Parquet for the staging layer | Proposed |
+| S7 | Sourcing hands Storage **one Parquet file of upserts per batch**, keyed by the normalized URL | Decided |
+| S8 | Upserts are partial and order-independent (merge rules in § 4.4) | Proposed |
+| S9 | Dedup runs offline in Sourcing; collapsing duplicates at query time belongs to Ranking | Proposed |
+| S10 | Layers: **raw** (always kept), then **bronze**, **silver** and **gold** (§ 4.0) | raw Decided; bronze, silver, gold Proposed |
+| S11 | Polars for parsing and transforms, Parquet for bronze, silver and gold | Proposed |
 
 ## 2. Why GDELT
 
@@ -83,41 +85,59 @@ Sanctions"*.
 
 ```mermaid
 flowchart LR
-    G["GDELT<br/>storage.googleapis.com"] -->|"fetch, verify,<br/>fetch ledger"| RAW[("raw/<br/>files as downloaded")]
-    RAW -->|"parse, 1 file → 1 file"| STG[("staging/<br/>Parquet")]
-    STG --> CL["clean,<br/>normalize"]
-    CL --> J["join<br/>Article List ↔ GKG"]
-    J --> D["dedup<br/>story clusters"]
-    D --> E["enrich<br/>(embeddings, …)"]
-    E -->|"document upserts"| ST[("Storage")]
-    RUN["run report"] -.- RAW & STG & J & D
+    G["GDELT<br/>storage.googleapis.com"] -->|"fetch, verify<br/>(fetch ledger)"| RAW[("<b>raw</b><br/>files as downloaded,<br/>by batch")]
+    RAW -->|"parse,<br/>1 file → 1 file"| BR[("<b>bronze</b><br/>typed rows,<br/>all languages")]
+    BR -->|"clean, English,<br/>join (stateless)"| SI[("<b>silver</b><br/>partial records<br/>by url_norm")]
+    SI -->|"dedup, enrich<br/>(stateful)"| GO[("<b>gold</b><br/>document upserts,<br/>1 file per batch")]
+    GO -->|"load"| ST[("Storage")]
+    RUN["run report"] -.- RAW & BR & SI & GO
 ```
 
 **A batch is one 15-minute slot** `T`. It holds the GKG file stamped `T` and the Article List files
-stamped within `[T, T + 15 min)`. Mapping a minute file to a slot exactly is left to the builder;
-the join (§ 4.4) does not depend on it.
+stamped within `[T, T + 15 min)`. The slot is assigned when a file lands in raw, so a raw batch is
+self-contained and can be replayed on its own. The join (§ 4.4) does not depend on this mapping.
+
+### 4.0 Layers
+
+| Layer | Content | Granularity | Rule | Status |
+|---|---|---|---|---|
+| **raw** | Files exactly as downloaded (`.gz`, `.zip`) | `data/raw/slot=<T>/{gal,gkg}/` | Never modified; checksum in the fetch ledger | Decided |
+| **bronze** | The same rows, parsed and typed. All languages, no business rule | One Parquet per raw file | Lineage columns: source file, slot, line number | Proposed |
+| **silver** | Cleaned and normalized (§ 4.3), English only, Article List and GKG turned into partial records keyed by `url_norm` (§ 4.4) | One Parquet per batch | **Stateless**: a batch's silver depends only on that batch | Proposed |
+| **gold** | Document upserts with story clusters (§ 4.5) and enrichments (§ 4.6): the contract with Storage | One Parquet per batch | **Stateful**: dedup reads the clusters built by earlier batches | Proposed |
+
+**Why the boundary between silver and gold.** Cleaning is deterministic and local to a batch.
+Dedup depends on history, and enrichment depends on a model and costs money. Keeping them in
+separate layers lets dedup be rerun with other parameters, or the embedding model be changed,
+without redoing the cleaning.
 
 ### 4.1 Fetch
 
 - **The fetch ledger** holds one row per expected file: dataset, slot, url, expected size and md5
   (GKG), status (`pending`, `ok`, `absent`, `failed`), attempts, bytes, sha256, time.
 - **A rerun fetches only what is not `ok`.** A file is written under a temporary name, verified,
-  then renamed into `data/raw/<dataset>/<yyyy>/<mm>/<dd>/`.
+  then renamed into `data/raw/slot=<T>/<dataset>/`.
 - **What a 404 means depends on the dataset.**
   - For an Article List minute, it means the file is `absent`, which is normal.
   - For a GKG slot listed in the manifest, the fetch retries with backoff, then marks the file
     `failed` and reports it.
+- **A `failed` GKG file never blocks a batch.** The batch goes on, and its articles have no names
+  yet. When a later rerun fetches the file, its name upserts follow, which the order-independent
+  merge allows (§ 4.4). The run report flags it as a warning. Status: Proposed.
 - **Requests are polite.** Concurrency is bounded, and no file is requested before its slot is
   published.
 
-### 4.2 Parse
+### 4.2 Parse: raw → bronze
 
-- Each raw file gives one Parquet file in `data/staging/<dataset>/`, which keeps the lineage.
+- Each raw file gives one Parquet file in `data/bronze/<dataset>/slot=<T>/`, with its lineage
+  columns.
+- Bronze keeps every row and every language. Filtering starts in silver.
 - Malformed lines are counted and skipped, never fatal.
-- Article List rows outside `lang == "en"` are dropped here.
-- The staging schema is versioned.
+- The bronze schema is versioned.
 
-### 4.3 Clean and normalize
+### 4.3 Clean and normalize: bronze → silver
+
+Article List rows outside `lang == "en"` are dropped here.
 
 | Field | Rule | Status |
 |---|---|---|
@@ -126,10 +146,10 @@ the join (§ 4.4) does not depend on it.
 | `title_key` | Lowercase, strip the « - Site Name » suffix, collapse punctuation. Used by dedup | Proposed |
 | `description` | HTML-unescape. Emptied when the same text appears on many URLs of one domain (site boilerplate) | Proposed; threshold to measure |
 | `published_at` | The GKG precise publication time, else the Article List `date`. `published_at_source` records which one | Proposed |
-| `is_stale` | Published well before the window starts (for example, the 2018 article). Kept, flagged for Ranking | Proposed; threshold Work in progress |
+| `is_stale` | `first_seen_at − published_at > 72 h`: an old article that resurfaced, like the 2018 one. Kept, and flagged for Ranking. Measured: GDELT sees an article a median 2.0–2.4 h after publication, 87–91 % within 6 h, and 1.1 % more than 7 days later | Proposed |
 | Noise | Measure first, then a short, justified domain blocklist (betting promotion pages showed up in the spike) | Work in progress |
 
-### 4.4 Join: Article List ↔ GKG
+### 4.4 Join: Article List ↔ GKG (silver)
 
 - **Measured coverage.** 72 % of the English Article List articles of 2026-12-18 have a GKG row
   the same day. The rest keep empty names.
@@ -142,7 +162,20 @@ the join (§ 4.4) does not depend on it.
 - **URLs seen only in the GKG** have a title but no description. They are ignored for now and
   counted in the run report. Work in progress: whether to index them.
 
-### 4.5 Dedup
+**Merge rules.** Status: Proposed. These rules make the result independent of arrival order and of
+the number of times a URL is seen.
+- **An upsert is partial.** It carries the key and only the fields it knows: article fields, name
+  fields, or `cluster_size`.
+- **An empty value never overwrites a filled one.**
+- **Timestamps keep the earliest value.** `first_seen_at` is the minimum over all sightings.
+  `published_at` keeps the most trustworthy source first (GKG precise time, then Article List),
+  and the earliest value within a source.
+- **For text fields seen twice with different values** (title, description), the sighting with the
+  earliest `first_seen_at` wins. Ties are broken by source file name. This choice is arbitrary, but
+  deterministic.
+- **The run report counts** the URLs seen more than once and how many of them changed a field.
+
+### 4.5 Dedup: silver → gold
 
 Work in progress. This step gets its own design pass, because it is one of the deep parts. The
 principles proposed so far:
@@ -158,7 +191,7 @@ principles proposed so far:
 The output is `cluster_id`, `cluster_size` and a representative for each cluster. When a new
 article joins an existing cluster, Sourcing emits an update of that cluster's size.
 
-### 4.6 Enrich
+### 4.6 Enrich (gold)
 
 Work in progress, decided together with Retrieval.
 - **Embeddings** are computed at ingestion; the model is not chosen yet.
@@ -175,18 +208,31 @@ Every run writes `data/reports/<run_id>.json` and prints a summary:
 
 A threshold breach is a warning, for example a join rate under 50 %.
 
+**Acceptance of a full run.** Status: Proposed, thresholds derived from the 2026-12-18 measurements.
+
+| Check | Threshold |
+|---|---|
+| GKG slots of the window | all `ok` (none in 13 days measured was missing) |
+| Article List minutes | all resolved, as `ok` or `absent`; none `failed` |
+| English articles per day | within ± 25 % of 137 k |
+| Join rate (articles with names) | ≥ 60 % (72 % measured) |
+| Keys | no duplicate `url_norm` in Storage |
+| Replay | replaying the batches in reverse order gives the same store (same content checksum) |
+
 ## 6. Make targets (Proposed)
 
 | Target | Does |
 |---|---|
-| `make fetch` | Download the window into `data/raw/`, using the fetch ledger |
-| `make process` | raw → staging → clean, join, dedup, enrich → upserts into Storage |
+| `make fetch` | Download the window into `data/raw/`, batch by batch, using the fetch ledger |
+| `make process` | raw → bronze → silver → gold, batch by batch |
+| `make load` | Apply the gold upserts to Storage |
 | `make snapshot` | Package the store, compute checksums |
 | `make data` | Download the published snapshot from the GitHub Release (reviewer path) |
 
 ## 7. Output contract to Storage
 
-One document per `url_norm`. Status: Proposed, to align with [02-storage.md](02-storage.md).
+The gold layer: one Parquet file of partial upserts per batch (Decided). Each upsert updates one
+document per `url_norm`. Field list: Proposed, to align with [02-storage.md](02-storage.md).
 
 | Field | Type | From | Notes |
 |---|---|---|---|
@@ -226,10 +272,12 @@ One document per `url_norm`. Status: Proposed, to align with [02-storage.md](02-
 
 ## 10. Open questions
 
+0. **The dedup state across batches**: incremental with a persistent state, or one global pass.
+   This is asked first, because it changes the architecture.
 1. The exact dates of the window.
 2. Whether to list the Article List files through the storage bucket instead of trying every
    minute.
 3. Whether to index URLs seen only in the GKG.
-4. The thresholds for stale articles, boilerplate descriptions and the noise blocklist.
+4. The thresholds for boilerplate descriptions and the noise blocklist.
 5. The near-duplicate method for dedup level 3, and its time window.
 6. Whether to keep the spike's 30 queries and their labels as the seed of the evaluation set.
