@@ -57,7 +57,7 @@ full HTML of news pages.
 |---|---|---|
 | English articles per day | 137,460 | 66,145 |
 | Download for one week | ≈ 4 GB | ≈ 85 GB |
-| Text per article | title, short description (93 % of articles), names from the full text (72 %) | full text |
+| Text per article | title, short description (93 % of articles), names from the full text (74 %) | full text |
 | Copies of the same dispatch on other sites | 27–30 % of articles | ≈ 2 % |
 | Licence | free, commercial use included, with citation ([terms](https://www.gdeltproject.org/about.html)) | the text stays the publishers' ([terms](https://commoncrawl.org/terms-of-use)) |
 | **Search quality**, best variant of each (see below) | **74–78 %** | 68–73 % |
@@ -113,6 +113,65 @@ Wedding Benefactor With Sanctions"*, whose title never names him.
 
 ## 3. Inputs
 
+### 3.1 One article, as each dataset gives it
+
+A CNBC article of 2026-12-18. Fields we do not use are left out.
+
+**Article List**: file `20261218120200.gal.json.gz`, one JSON line per article.
+
+```json
+{
+  "date": "2026-12-18T11:14:04.000Z",
+  "url": "https://www.cnbc.com/2026/12/18/micron-earnings-tech-stock-market.html",
+  "domain": "cnbc.com",
+  "outletName": "CNBC",
+  "title": "Micron earnings test tech-fueled stock market rally",
+  "desc": "Thursday's bumper tech-led rally in U.S. stock indexes is at risk from a sharp drop in Micron shares in extended trading.",
+  "lang": "en",
+  "author": ""
+}
+```
+
+**GKG**: file `20261218121500.gkg.csv.zip`, one tab-separated row of 27 columns per article.
+
+| Column | Value (trimmed) | What we do with it |
+|---|---|---|
+| `DocumentIdentifier` | the same CNBC URL | join key with the Article List |
+| `V1Persons` | jensen huang; howard lutnick; scott bessent; sanjay mehrotra; john lewi; … | names, searchable |
+| `V1Organizations` | nvidia; intel; broadcom; deutsche bank; nasdaq; congress on jan; … | names, searchable |
+| `V2.1AllNames` | Commerce Secretary Howard Lutnick; Treasury Secretary Scott Bessent; Jensen Huang; Wall Street; … | names, searchable |
+| `V1Locations` | United Kingdom; Ukraine; China; Iran | stored |
+| `V1Themes` | EPU_POLICY_INTEREST_RATES; TAX_FNCACT_SECRETARY | stored, too noisy to rank on |
+| `V1.5Tone` | −0.45, slightly negative | stored |
+| `V2ExtrasXML` | page title, page links; no precise publication time for this article | `PAGE_PRECISEPUBTIMESTAMP` when present |
+
+**What the example shows.**
+- The title and description only talk about Micron. The names add what the full article covers:
+  a search for *"Jensen Huang"* finds this article only through them.
+- The names are extracted by a machine and imperfect: "congress on jan" and "john lewi" are
+  errors.
+- The Article List `date` (11:14) is earlier than its file (12:02): here it is the publication
+  time, not the time GDELT saw the article.
+
+### 3.2 What arrives every 15 minutes
+
+Measured over the 96 slots of 2026-12-18, medians, for the slot starting at 12:00:
+
+| When | What GDELT publishes | Volume |
+|---|---|---|
+| 12:01–12:02 | 1 to 3 Article List files | ≈ 1.4 MB: ≈ 4,900 articles in all languages, ≈ 1,400 in English |
+| 12:15 | the GKG file stamped 12:15, about the same articles | ≈ 4.6 MB: ≈ 1,100 rows, matching ≈ 1,070 of the English articles above (74 %) |
+
+What Sourcing does with that slot, in short:
+1. **Download** the files and keep them untouched (bronze, § 4.1).
+2. **Read** the Article List, keep the English lines, clean titles and URLs (silver, § 4.2–4.3).
+3. **Join** the GKG on the URL: 3 English articles in 4 get their names (§ 4.4).
+4. **Group the copies** of the same dispatch: about 1 article in 10 repeats the title of another
+   article of the same slot, and more copies come in the next hours (gold, § 4.5).
+5. **Write** one gold file and hand it to Storage (§ 7).
+
+### 3.3 Files and formats
+
 | | Article List | GKG 2.1 |
 |---|---|---|
 | URL | `https://data.gdeltproject.org/gdeltv3/gal/YYYYMMDDHHMMSS.gal.json.gz` | `https://data.gdeltproject.org/gdeltv2/YYYYMMDDHHMMSS.gkg.csv.zip` |
@@ -123,7 +182,7 @@ Wedding Benefactor With Sanctions"*, whose title never names him.
 | Measured on 2026-12-18 | 190 files, 128 MB (all languages) | 96 files, ≈ 430 MB |
 | Documentation | [announcement](https://blog.gdeltproject.org/announcing-the-gdelt-article-list-rss-feed/) | [codebook](http://data.gdeltproject.org/documentation/GDELT-Global_Knowledge_Graph_Codebook-V2.1.pdf) |
 
-**Traps measured during the study.**
+### 3.4 Traps measured during the study
 - **The CDN caches 404s for an hour.** `data.gdeltproject.org` sits behind a cache. A request made
   a minute before a file is published caches the 404, and the file then stays invisible to everyone
   for an hour. Read from `storage.googleapis.com/data.gdeltproject.org/...` instead, which has no
@@ -142,10 +201,12 @@ Wedding Benefactor With Sanctions"*, whose title never names him.
 
 The diagram is in [In short](#in-short).
 
-**A batch is one 15-minute slot** `T`. It holds the GKG file stamped `T` and the Article List files
-stamped within `[T, T + 15 min)`. The slot is assigned when a file lands in bronze, so a bronze
-batch is self-contained and can be replayed on its own. The join (§ 4.4) does not depend on this
-mapping.
+**A batch is one 15-minute slot** `T`. It holds the Article List files stamped within
+`[T, T + 15 min)` and the GKG file stamped `T + 15 min`, which describes the same articles: on
+2026-12-18, all the Article List articles found in the GKG but one were in that file. The slot is
+assigned when a file lands in bronze, so a bronze batch is self-contained and can be replayed on
+its own. If a GKG file is late or missing, the merge rules (§ 4.4) let its names arrive with a
+later batch.
 
 **An article's observation time, `first_seen_at`,** is the slot in which GDELT first listed it. It
 is the time used by the date window (S3) and by dedup (§ 4.5).
@@ -201,9 +262,10 @@ without redoing the cleaning.
 
 ### 4.4 Join: Article List ↔ GKG (silver)
 
-- **Measured coverage.** 72 % of the English Article List articles of 2026-12-18 have a GKG row
-  the same day. The rest keep empty names.
-- **The two sides arrive in any order.** Sourcing emits two kinds of upserts keyed by `url_norm`:
+- **Measured coverage.** 74 % of the English Article List articles of 2026-12-18 have a GKG row,
+  all but one in the GKG file of their batch (§ 4). The rest keep empty names.
+- **The two sides can still arrive apart**, when a GKG file is late or missing. Sourcing emits two
+  kinds of upserts keyed by `url_norm`:
   - *article fields*, from the Article List;
   - *name fields*, from the GKG.
 
@@ -292,7 +354,7 @@ A threshold breach is a warning, for example a join rate under 50 %.
 | GKG slots of the window | all `ok` (none in 13 days measured was missing) |
 | Article List minutes | all resolved, as `ok` or `absent`; none `failed` |
 | English articles per day | within ± 25 % of 137 k |
-| Join rate (articles with names) | ≥ 60 % (72 % measured) |
+| Join rate (articles with names) | ≥ 60 % (74 % measured) |
 | Keys | no duplicate `url_norm` in Storage |
 | Replay | loading the gold batches into Storage in reverse order gives the same store (same content checksum) |
 
