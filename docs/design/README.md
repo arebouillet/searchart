@@ -77,7 +77,7 @@ time belongs to Ranking.
 ### Contract between Sourcing and Storage
 
 Sourcing writes **one Parquet file of upserts per batch** (its gold layer, Decided), keyed by the
-normalized URL. Storage loads these files. The raw batches are always kept. The document schema is in
+normalized URL. Storage loads these files. The raw batches (bronze) are always kept. The document schema is in
 [01-sourcing.md § Output contract](01-sourcing.md#7-output-contract-to-storage). The upserts are
 **order-independent**: an article's names (from the GKG) may arrive before or after the article
 itself (from the Article List). Replaying the batches in any order must give the same final state.
