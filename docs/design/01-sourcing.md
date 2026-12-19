@@ -82,6 +82,12 @@ Article List since at least 2020. Changing the dates in the config rebuilds anot
 same batches. Checked on two past days: same formats, and the GKG file is still the one stamped at
 the end of the slot. Older periods get fewer names (appendix).
 
+**One function per slot.** Raw ingestion is a single function, `ingest_slot(T)`: it downloads the
+files of slot `T` into bronze and skips the files already there, so running it twice is safe. The
+offline replay calls it for each slot of the week. The same function fits a DAG scheduled every
+15 minutes: each run handles the slot that just ended, retrying until its GKG file is published,
+and running the DAG over past dates is the backfill. No scheduler in the MVP.
+
 ## 4. What Storage receives
 
 One Parquet file per batch. Each row inserts or updates (*upserts*) one document, keyed by
@@ -116,3 +122,4 @@ Statuses are defined in the [README](README.md).
 | S10 | Three layers: bronze, silver, gold | Decided |
 | S11 | Polars for transforms, Parquet files | Decided |
 | S12 | Copies grouped incrementally, within 72 h of observation time | Decided |
+| S13 | Raw ingestion is one idempotent function per slot, `ingest_slot(T)`, ready to run from a 15-minute DAG | Decided |
