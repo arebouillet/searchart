@@ -4,9 +4,9 @@ A news search engine over one week of English news from GDELT, 2026-12-12 to 202
 `GET /search?q=` returns the 5 most relevant articles. The design is in [docs/design](docs/design/README.md).
 
 > [!IMPORTANT]
-> **Reviewers: you do not need to run the ingestion.** The week is already downloaded from GDELT,
-> processed and published as a GitHub Release. `make setup` downloads it (0.9 GB) and checks it:
-> the data is ready to explore and search.
+> **To test the engine, you do not need to run the ingestion.** The week is already downloaded
+> from GDELT, processed and published as a GitHub Release. `make setup` downloads it (0.9 GB) and
+> checks it: the data is ready to explore and search.
 >
 > To see the pipeline run, you can still rebuild it, for instance on other dates: see
 > [Rebuild from GDELT](#rebuild-from-gdelt).
@@ -29,7 +29,7 @@ articles. A second run downloads nothing.
 ## Rebuild from GDELT
 
 > [!WARNING]
-> Not needed for the review. One week means 3.3 GB downloaded from GDELT and about 8 minutes.
+> Not needed to test the engine. One week means 3.3 GB downloaded from GDELT and about 8 minutes.
 
 1. Set the dates in `searchart.toml` (`[window]`, UTC, in slots of 15 minutes).
 2. Delete what the Release gave, then rebuild:
@@ -46,7 +46,7 @@ model (also in `searchart.toml`), only `data/searchart.db` needs to go.
 
 > [!NOTE]
 > **Not how a production pipeline would run.** Building one week once on a laptop and shipping it as
-> a file is a choice made to ease the review. In production, ingestion would run every 15 minutes
+> a file is a choice made to make the engine easy to test. In production, ingestion would run every 15 minutes
 > as a scheduled job (one task per slot, the code already works slot by slot), the raw files would
 > live in object storage, the search index would be a served database fed batch by batch while the
 > API runs, and the history would go back months, with freshness weighed at query time.

@@ -16,7 +16,7 @@ The online part (`/search`) stays simple, and its quality is measured.
 ## Setup
 
 - Every step runs through the Makefile.
-- The README takes a reviewer from clone to a first `/search` call in a handful of commands.
+- The README takes a tester from clone to a first `/search` call in a handful of commands.
 - Two paths must work: download the published snapshot (fast), or rebuild it from the source with
   the pipeline (slow).
 

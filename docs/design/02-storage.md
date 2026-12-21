@@ -11,8 +11,8 @@ writes it one 15-minute batch at a time; the API opens it read-only.
 
 ## Why
 
-- **One file, no server.** A reviewer downloads one asset (678 MiB compressed, 1.45 GiB on disk at
-  1M docs) and calls `/search`. Python's standard library reads it.
+- **One file, no server.** A tester downloads one asset (548 MiB compressed, 1.6 GiB on disk for
+  the week) and calls `/search`. Python's standard library reads it.
 - **SQLite covers the contract natively:** idempotent upsert on `url_norm`, BM25 with one weight
   per field (FTS5), filters, joins, and one transaction per batch.
 - **No ANN index at this size.** At 1M docs an exact scan in numpy takes 30 ms, with a recall of
