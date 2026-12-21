@@ -1,0 +1,7 @@
+# One week of English news. Slots start in [start, end), UTC.
+[window]
+start = 2026-12-12T00:00:00Z
+end = 2026-12-19T00:00:00Z
+
+[paths]
+data = "data"

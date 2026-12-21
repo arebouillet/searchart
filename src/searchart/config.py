@@ -1,0 +1,22 @@
+"""The build settings, read from searchart.toml at the repo root."""
+
+import tomllib
+from dataclasses import dataclass
+from datetime import datetime
+from pathlib import Path
+
+
+@dataclass(frozen=True)
+class Config:
+    start: datetime  # first slot start, UTC
+    end: datetime  # slots start before this time
+    data_dir: Path
+
+
+def load_config(path: Path = Path("searchart.toml")) -> Config:
+    raw = tomllib.loads(path.read_text())
+    return Config(
+        start=raw["window"]["start"],
+        end=raw["window"]["end"],
+        data_dir=Path(raw["paths"]["data"]),
+    )
