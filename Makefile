@@ -1,10 +1,19 @@
-.PHONY: install test fetch
+.DEFAULT_GOAL := help
+.PHONY: help install test build explore
 
-install:  ## Install the dependencies
+help:  ## Show the commands
+	@echo "searchart: a news search engine over one week of GDELT. Commands:"
+	@grep -E '^[a-z]+:.*## ' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*## "} {printf "  make %-8s %s\n", $$1, $$2}'
+
+install:  ## Install the dependencies (needs uv)
 	uv sync
 
 test:  ## Run the tests
 	uv run pytest -q
 
-fetch:  ## Download the week's GDELT files into data/bronze (about 4 GB)
+build:  ## Rebuild the data from GDELT: download the week (3.3 GB), then silver and gold
 	uv run searchart fetch
+	uv run searchart process
+
+explore:  ## Open the data in DuckDB's web interface (needs the duckdb CLI)
+	duckdb -init explore.sql -ui data/explore.duckdb

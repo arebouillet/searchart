@@ -53,6 +53,11 @@ on 22 of them: the low end of each range counts those as not relevant, the high 
   404 means no file that minute.
 - **The `date` field mixes two meanings:** the publication time when GDELT found one, else the
   time GDELT saw the article. The GKG has a precise publication time for 55 % of articles.
+  On 2026-12-18, `published_at_source` splits the English articles into 41 % `gkg`, 16 % `gdelt`
+  and 43 % `seen`.
+- **Pages seen again:** 50 558 URLs (6 %) appear in several slots, 2.8 times on average, 91 % of
+  them without a GKG row. Most are author, home or listing pages that GDELT visits every day, each
+  visit with a new `date`. Keeping the first version keeps the earliest date.
 - **Old articles reappear**, for example one from 2018 seen again on 2026-12-18. They are kept;
   their old publication date lets Ranking push them down.
 - **Titles carry HTML entities**, and often a « - Site Name » suffix, removed before comparing

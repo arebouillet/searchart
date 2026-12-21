@@ -5,9 +5,11 @@ Ranking takes the merged candidates from Retrieval and returns the 5 results of 
 ## Steps
 
 1. **Relevance first.** Each candidate starts from its RRF score ([Retrieval](03-retrieval.md)).
-2. **Two small boosts**, never strong enough to put a less relevant article first:
-   - **recency:** the newer the article within the week, the larger the bonus; an article published
-     before the week gets none;
+2. **Two boosts: freshness weighs strongly, story size a little.**
+   - **freshness:** this is a news engine, so among relevant articles the newest comes first. The
+     newer the article within the week, the larger the bonus; an article published before the week
+     gets none. A `seen` date (`published_at_source`) is only the time GDELT saw the page: how far
+     to trust it is set on the evaluation set;
    - **story size:** the more copies the story has (`cluster_size`), the larger the bonus, on a log
      scale so that a story with 80 copies does not crush the rest.
 3. **One article per story.** Copies of the same dispatch share a `cluster_id`: only the best-scored
@@ -18,8 +20,9 @@ Ranking takes the merged candidates from Retrieval and returns the 5 results of 
    `published_at`. If fewer than 5 remain, fewer are returned.
 
 **How the boosts combine.** `score = RRF × (1 + w_recency × recency + w_size × log(cluster_size))`,
-with `recency` between 0 and 1 over the week. The two weights are set on the evaluation set, with a
-cap so that relevance stays first.
+with `recency` between 0 and 1 over the week. The two weights are set on the evaluation set:
+`w_recency` is the larger one, as long as it does not bring off-topic articles into the top 5.
 
-**Why recency stays small.** Over one week every article is recent, so its effect is weak and hard
-to measure; the repo README says so. In production, with a deeper history, it would matter more.
+**Which dates to trust.** 57 % of articles have a publication time from the GKG or GDELT. The other
+43 % only have the time GDELT saw the page: about 2 hours late for a fresh article, wrong for an old
+page seen again ([appendix](appendix.md#sourcing)).

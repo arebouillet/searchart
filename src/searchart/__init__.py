@@ -2,12 +2,14 @@
 
 import argparse
 import json
+import logging
 import sys
 from datetime import UTC, datetime
 from pathlib import Path
 
 from searchart.config import load_config
 from searchart.fetch import fetch_window, http_get
+from searchart.process import process_window
 
 
 def main() -> None:
@@ -16,23 +18,63 @@ def main() -> None:
     sub = parser.add_subparsers(dest="command", required=True)
     fetch = sub.add_parser("fetch", help="download the window's GDELT files into bronze")
     fetch.add_argument("--workers", type=int, default=8)
+    sub.add_parser("process", help="bronze → silver → gold, slot by slot in time order")
     args = parser.parse_args()
 
+    _setup_logging()
     cfg = load_config(args.config)
     if args.command == "fetch":
         sys.exit(_fetch(cfg.start, cfg.end, cfg.data_dir, args.workers))
+    if args.command == "process":
+        _process(cfg.start, cfg.end, cfg.data_dir)
+
+
+class _StepFormatter(logging.Formatter):
+    """Prefixes each line with its step: [download], [process] or [dedup]."""
+
+    def format(self, record: logging.LogRecord) -> str:
+        record.step = record.name.removeprefix("searchart.")
+        return super().format(record)
+
+
+def _setup_logging() -> None:
+    handler = logging.StreamHandler()
+    handler.setFormatter(_StepFormatter("%(asctime)s [%(step)s] %(message)s", datefmt="%H:%M:%S"))
+    root = logging.getLogger("searchart")
+    root.addHandler(handler)
+    root.setLevel(logging.INFO)
 
 
 def _fetch(start: datetime, end: datetime, data_dir: Path, workers: int) -> int:
     began = datetime.now(UTC)
     report = fetch_window(start, end, data_dir, get=http_get(workers), workers=workers)
     report["seconds"] = round((datetime.now(UTC) - began).total_seconds(), 1)
-    path = data_dir / "reports" / f"fetch-{began:%Y%m%dT%H%M%SZ}.json"
+    path = _write_report(data_dir, "fetch", began, report)
+    logging.getLogger("searchart.download").info(
+        "%d/%d slots complete, %d Article List files, %d GKG files, %d slots without GKG, %d failed, "
+        "%.1f s. Report: %s", report["complete"], report["slots"], report["gal_files"], report["gkg_files"],
+        len(report["missing_gkg"]), len(report["failed"]), report["seconds"], path)
+    return 1 if report["failed"] else 0
+
+
+def _process(start: datetime, end: datetime, data_dir: Path) -> None:
+    began = datetime.now(UTC)
+    report = process_window(start, end, data_dir)
+    report["seconds"] = round((datetime.now(UTC) - began).total_seconds(), 1)
+    path = _write_report(data_dir, "process", began, report)
+    log, dedup_log = logging.getLogger("searchart.process"), logging.getLogger("searchart.dedup")
+    if report["skipped"] == report["slots"]:
+        log.info("nothing to do: all %d slots already processed", report["slots"])
+        return
+    log.info("%d slots in %.1f s: %d lines read, %d English articles kept, join rate %.0f%%, dropped %s",
+             report["slots"] - report["skipped"], report["seconds"], report["read"], report["kept"],
+             100 * report["join_rate"], report["dropped"])
+    dedup_log.info("%d documents, copy share %.0f%%, %d URLs seen again. Report: %s", report["documents"],
+                   100 * report["copy_share"], report["seen_again"], path)
+
+
+def _write_report(data_dir: Path, name: str, began: datetime, report: dict) -> Path:
+    path = data_dir / "reports" / f"{name}-{began:%Y%m%dT%H%M%SZ}.json"
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(json.dumps(report, indent=2))
-    print(
-        f"{report['complete']}/{report['slots']} slots complete, {report['gal_files']} Article List "
-        f"files, {report['gkg_files']} GKG files, {len(report['missing_gkg'])} slots without GKG, "
-        f"{len(report['failed'])} failed, {report['seconds']} s. Report: {path}"
-    )
-    return 1 if report["failed"] else 0
+    return path
