@@ -1,4 +1,4 @@
-.PHONY: install test fetch process
+.PHONY: install test fetch process explore
 
 install:  ## Install the dependencies
 	uv sync
@@ -11,3 +11,6 @@ fetch:  ## Download the week's GDELT files into data/bronze (about 4 GB)
 
 process:  ## bronze → silver → gold, slot by slot in time order
 	uv run searchart process
+
+explore:  ## Build data/explore.duckdb, DuckDB views over the data (needs the duckdb CLI)
+	duckdb data/explore.duckdb < explore.sql
