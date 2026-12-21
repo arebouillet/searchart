@@ -8,11 +8,14 @@ A news search engine over one week of English news from GDELT, 2026-12-12 to 202
 Requires [uv](https://docs.astral.sh/uv/) and Python 3.14.
 
 ```sh
+make           # lists the commands
 make install   # dependencies
+make build     # download the week from GDELT (3.3 GB, 4 min), then build silver and gold (2 min)
 make test      # tests
-make fetch     # download the week's GDELT files into data/bronze (about 3.3 GB, 4 min)
-make process   # clean, join and group copies: data/silver, then data/gold
 ```
+
+`make build` runs `searchart fetch` then `searchart process`; each can also run on its own with
+`uv run searchart <step>`.
 
 The week is set in `searchart.toml`; change it to rebuild another period.
 
@@ -21,10 +24,11 @@ The week is set in `searchart.toml`; change it to rebuild another period.
 With the [DuckDB](https://duckdb.org/) CLI (`brew install duckdb`), from the repo root:
 
 ```sh
-make explore                      # builds data/explore.duckdb: one view per data layer
-make explore-data-ui              # refreshes the views and opens the DuckDB web interface
-duckdb data/explore.duckdb        # or a SQL shell
+make explore                                  # web interface in the browser
+duckdb -init explore.sql data/explore.duckdb  # or a SQL shell
 ```
+
+Both run `explore.sql` first, so the views are always up to date.
 
 ```sql
 SHOW TABLES;                      -- gold, silver

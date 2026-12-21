@@ -56,8 +56,8 @@ One endpoint, `GET /search?q=<free text>`, returns the 5 most relevant articles 
   and its prompt version goes into the snapshot.
 - **Local and embedded.** The snapshot ships as a GitHub Release asset under 2 GiB, with its
   checksum. A reviewer goes from clone to a first `/search` call with a few `make` commands, or
-  rebuilds the snapshot from GDELT. Setup also builds `data/explore.duckdb` from `explore.sql`, so
-  every table can be explored with DuckDB, in its shell or its web UI.
+  rebuilds the snapshot from GDELT. `make explore` opens every table in DuckDB's web interface,
+  through the views of `explore.sql`.
 
 ## The four blocks
 
