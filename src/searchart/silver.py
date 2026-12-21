@@ -53,6 +53,26 @@ def url_norm(url: str) -> str:
     return host + parts.path.rstrip("/") + (f"?{query}" if query else "")
 
 
+# A page whose URL has one of these folders, then a short name, lists articles: /tag/iran, /author/jane-doe.
+LISTING_FOLDERS = {"tag", "tags", "topic", "topics", "category", "categories", "author", "authors", "people",
+                   "search", "archive", "archives", "section", "sections", "hub", "keyword", "keywords", "subject",
+                   "subjects"}
+LISTING_TITLE = re.compile(r"^(tag|topic|category|author)\s*[:|]|\barchives?(\s*[-|–].*)?$|search results"
+                           r"|^find all the latest news|^[^|]* news \| latest news$", re.IGNORECASE)
+
+
+def is_listing_page(url_norm: str, title: str) -> bool:
+    """A tag, topic, author, archive or search page, or a homepage: a list of articles, not an article."""
+    path, _, query = url_norm[len(url_norm.split("/")[0].split("?")[0]):].partition("?")
+    folders = [f for f in path.lower().split("/") if f]
+    if not folders:
+        return not query or query.startswith("paged=")
+    last = folders[-1].split(".")[0]
+    if LISTING_FOLDERS & set(folders) and not last.isdigit() and len(re.split(r"[-_]+", last)) <= 4:
+        return True
+    return bool(LISTING_TITLE.search(title))
+
+
 def title_key(title: str, outlet_name: str) -> str:
     """The title used to find copies: no « - Outlet » suffix, lowercase, no punctuation."""
     for sep in (" - ", " | ", " — "):
@@ -83,7 +103,9 @@ def silver_slot(t: datetime, data_dir: Path) -> dict:
             dropped["not_english"] += 1
         elif not (title := html.unescape(article.get("title") or "").strip()):
             dropped["empty_title"] += 1
-        elif (key := url_norm(article["url"])) in seen:
+        elif is_listing_page(key := url_norm(article["url"]), title):
+            dropped["not_an_article"] += 1
+        elif key in seen:
             dropped["duplicate_url"] += 1
         else:
             seen.add(key)

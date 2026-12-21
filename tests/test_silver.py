@@ -6,7 +6,7 @@ from datetime import UTC, datetime
 
 import polars as pl
 
-from searchart.silver import silver_slot, title_key, url_norm
+from searchart.silver import is_listing_page, silver_slot, title_key, url_norm
 
 T = datetime(2026, 12, 18, 12, 0, tzinfo=UTC)
 SLOT = "20261218120000"
@@ -126,3 +126,29 @@ def test_silver_slot_records_where_the_publication_date_comes_from(tmp_path):
     assert rows["c.com/seen"]["published_at_source"] == "seen"
     assert rows["d.com/none"]["published_at_source"] == "seen"
     assert rows["d.com/none"]["published_at"] == T
+
+
+def test_silver_slot_drops_the_pages_that_are_not_articles(tmp_path):
+    write_bronze(tmp_path, [
+        gal_line(URL, "Micron rallies"),
+        gal_line("https://www.nbcchicago.com/tag/ohare-airport/", "Tag: O'Hare Airport – NBC Chicago"),
+        gal_line("https://driving.ca/author/stephaniewallcraft", "Stephanie Wallcraft | Driving"),
+        gal_line("https://newstalk1290.com/", "NewsTalk 1290 – News and Talk of Texoma"),
+        gal_line("https://funds-europe.com/clearstream-content", "Clearstream Archives"),
+    ])
+
+    stats = silver_slot(T, tmp_path)
+
+    assert stats["kept"] == 1
+    assert stats["dropped"] == {"not_an_article": 4}
+
+
+def test_a_listing_page_is_told_from_its_url_or_its_title_but_an_article_under_such_a_path_is_kept():
+    assert is_listing_page("smh.com.au/topic/christmas-hp4", "Topic | Christmas | The Sydney Morning Herald")
+    assert is_listing_page("chescotimes.com?paged=925", "Page 925")
+    assert is_listing_page("dailysabah.com/tags/iran", "Iran | Search Results | Daily Sabah")
+    assert is_listing_page("newsnow.co.uk/h/World+News/Asia", "Malaysian Politics News | Latest News")
+    assert not is_listing_page("taipeitimes.com/News/taiwan/archives/2026/12/16/2003869555", "Torpedo tube report")
+    assert not is_listing_page("lestimes.com?p=92231", "Reclaiming professionalism in the public service")
+    assert not is_listing_page("legallyindia.com/convos/topic/504847-who-would-be-the-top-10-nlsiu-alumni", "Top 10")
+    assert not is_listing_page("hurriyetdailynews.com/turkiye-aims-to-climb", "Türkiye aims to climb - Latest News")
