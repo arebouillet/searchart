@@ -1,4 +1,4 @@
-"""searchart: a news search engine built on one week of GDELT."""
+"""searchart: a news search engine built on GDELT news."""
 
 import argparse
 import json

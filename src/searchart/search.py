@@ -64,7 +64,7 @@ def freshness(published_at: datetime, source: str, now: datetime, settings: Sett
 
 
 class Engine:
-    """Opens searchart.db read-only and loads its vectors in RAM (float32, about 1.5 GiB a week)."""
+    """Opens searchart.db read-only and loads its vectors in RAM (float32, 1.8 GiB for 12 to 21 December)."""
 
     def __init__(self, db_path: Path, embedder: Embedder, settings: Settings, reranker: Reranker | None = None):
         self.con = sqlite3.connect(f"file:{db_path}?mode=ro", uri=True, check_same_thread=False)

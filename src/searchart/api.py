@@ -19,7 +19,7 @@ class SearchResponse(BaseModel):
 
 
 def create_app(engine: Engine) -> FastAPI:
-    app = FastAPI(title="searchart", description="News search over one week of GDELT.")
+    app = FastAPI(title="searchart", description="News search over GDELT news, 12 to 21 December 2026.")
 
     @app.get("/search")
     def search(q: str = Query(description="free text"),

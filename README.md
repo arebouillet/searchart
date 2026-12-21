@@ -1,11 +1,11 @@
 # searchart
 
-A news search engine over one week of English news from GDELT, 2026-12-12 to 2026-12-18 UTC.
+A news search engine over English news from GDELT, 2026-12-12 00:00 to 2026-12-21 17:00 UTC.
 `GET /search?q=` returns the 5 most relevant articles (`&limit=` for more). The design is in [docs/design](docs/design/README.md).
 
 > [!IMPORTANT]
-> **To test the engine, you do not need to run the ingestion.** It was already run on the week, and
-> the result is published as a GitHub Release: `make build-from-snapshot` downloads it (0.9 GB).
+> **To test the engine, you do not need to run the ingestion.** It was already run on these dates,
+> and the result is published as a GitHub Release: `make build-from-snapshot` downloads it (1.1 GB).
 > `make build-from-gdelt` reruns the whole pipeline instead, to see it work or to build other
 > dates.
 
@@ -14,11 +14,11 @@ A news search engine over one week of English news from GDELT, 2026-12-12 to 202
 | | `make build-from-snapshot` | `make build-from-gdelt` |
 |---|---|---|
 | For | testing the engine: **start here** | seeing the pipeline run, or other dates |
-| What it does | downloads the week already built, checks it against `SHA256SUMS`, unpacks it | downloads the raw GDELT files, then runs the whole pipeline: silver, gold, `searchart.db` |
-| Dates | 2026-12-12 to 2026-12-18 | the `[window]` in `searchart.toml` |
-| Cost | 0.9 GB to download | 3.3 GB a week to download, then about 4 minutes of processing |
+| What it does | downloads the snapshot already built, checks it against `SHA256SUMS`, unpacks it | downloads the raw GDELT files, then runs the whole pipeline: silver, gold, `searchart.db` |
+| Dates | 2026-12-12 00:00 to 2026-12-21 17:00 UTC | the `[window]` in `searchart.toml` |
+| Cost | 1.1 GB to download | 4.3 GB to download for these dates, then about 7 minutes of processing |
 
-Both write the same thing into `data/`: `searchart.db`, the search database (1.6 GB), and `gold/`,
+Both write the same thing into `data/`: `searchart.db`, the search database (2.1 GB), and `gold/`,
 the processed articles. Each one first deletes what the other wrote, so you can switch from one to
 the other.
 
@@ -29,16 +29,17 @@ Requires [uv](https://docs.astral.sh/uv/) and Python 3.14; `make explore` also n
 
 ```sh
 make                       # lists the commands
-make build-from-snapshot   # dependencies, then the week already built
+make build-from-snapshot   # dependencies, then the snapshot already built
 make serve                 # the search API on http://127.0.0.1:8000
+make eval                  # score the search on 42 queries, by type of query
 make explore               # browse the data in DuckDB
 make test                  # tests
 ```
 
 ## Search
 
-`make serve` loads the week (about 10 s, 1.5 GB of RAM for the vectors), then answers
-`GET /search?q=`:
+`make serve` loads the snapshot (about 10 s, 1.8 GB of RAM for the vectors; the first start also
+downloads the 80 MB reranker), then answers `GET /search?q=`:
 
 ```sh
 curl 'http://127.0.0.1:8000/search?q=netflix+world+cup'
@@ -49,29 +50,45 @@ curl 'http://127.0.0.1:8000/search?q=netflix+world+cup'
   "query": "netflix world cup",
   "results": [
     {
-      "title": "Netflix wins US rights for 2030 and 2034 World Cup",
-      "url": "https://www.rte.ie/news/business/2026/1218/1603333-netflix-wins-us-rights-for-2030-and-2034-world-cup/",
-      "source": "RTE.ie",
-      "published_at": "2026-12-18T07:45:00Z"
+      "title": "US lawmakers press FIFA for details on Netflix World Cup deal",
+      "url": "https://www.asiaone.com:443/world/us-lawmakers-press-fifa-details-netflix-world-cup-deal",
+      "source": "AsiaOne",
+      "published_at": "2026-12-19T07:56:00Z"
     }
   ]
 }
 ```
 
 At most 5 results, or `limit` of them (1 to 50, `?q=...&limit=10`), one per story and one per
-site; `source` is the outlet's name, else the site. An empty `q` or a `limit` out of range gets a 422. The OpenAPI page is on `/docs`. Without the API, from the terminal:
+site; `source` is the outlet's name, else the site. An empty `q` or a `limit` out of range gets a
+422, and gibberish gets no result. The OpenAPI page is on `/docs`. Without the API, from the terminal:
 `uv run searchart search "netflix world cup"` (`--limit 10` for more).
 
-How a search works: the query goes to the full-text index (any of its words, BM25 ranking) and to
-the vectors (closeness of meaning); the two lists are merged, then fresher articles and bigger
-stories get a bonus. The details are in [Retrieval](docs/design/03-retrieval.md) and
-[Ranking](docs/design/04-ranking.md); every setting is in `[search]` of `searchart.toml`.
+How a search works, in about 250 ms on a laptop:
+1. **Retrieval:** the query goes to the full-text index (any of its words, BM25 ranking) and to the
+   vectors (closeness of meaning).
+2. **Re-ranking:** a small cross-encoder (`ms-marco-MiniLM-L-6`, 80 MB, on the CPU, not an LLM)
+   reads the query with the first 10 articles of BM25 and the first 40 of the vectors, and scores
+   how well each answers it.
+3. **Ranking:** fresher articles and bigger stories get a bonus, then one article per story and per
+   site.
+
+The details are in [Retrieval](docs/design/03-retrieval.md) and [Ranking](docs/design/04-ranking.md);
+every setting is in `searchart.toml`. To search without the reranker (110 ms, a little less
+precise), remove its `[rerank]` section.
+
+## Search quality
+
+`make eval` runs 42 queries written from the news of 12 to 21 December, and scores the first 10
+results of each with relevance judgments, by type of query. Precision at 5 is 0.89 on the 39 queries
+that have an answer, against 0.83 without the reranker. The queries, the judgments and how they were
+made are in [eval/](eval/README.md).
 
 ## Rebuild from GDELT
 
 > [!WARNING]
-> Not needed to test the engine. One week means 3.3 GB downloaded from GDELT, then about 4 minutes
-> of processing.
+> Not needed to test the engine. These dates mean 4.3 GB downloaded from GDELT, then about 7
+> minutes of processing.
 
 1. Set the dates in `searchart.toml` (`[window]`, UTC, in slots of 15 minutes).
 2. Run `make build-from-gdelt`.
@@ -81,8 +98,12 @@ It runs three steps, each of which can also run on its own with `uv run searchar
 (`data/searchart.db`). The steps skip what is already done. `data/bronze/` is kept between
 rebuilds: GDELT files never change, so a rebuild downloads only the dates it lacks.
 
+To add dates, move the end of `[window]` and run the three steps without deleting anything: only
+the new slots are fetched, processed and loaded. That is how 19 to 21 December were added to the
+first week (260 slots, about 1 minute).
+
 > [!NOTE]
-> **Not how a production pipeline would run.** Building one week once on a laptop and shipping it
+> **Not how a production pipeline would run.** Building ten days once on a laptop and shipping them
 > as a file is a choice made to make the engine easy to test. In production, ingestion would run
 > every 15 minutes as a scheduled job (one task per slot: the code already works slot by slot), the
 > raw files would live in object storage, the search index would be a served database fed batch by
@@ -132,7 +153,7 @@ The search database: one SQLite file, `data/searchart.db`, that the API will rea
 ```sql
 SELECT * FROM snapshot_meta;      -- what built it: window, source, embedding model, int8 scale
 SELECT c.size, d.title FROM clusters c JOIN docs d ON d.url_norm = c.cluster_id
-ORDER BY c.size DESC LIMIT 5;     -- the biggest stories of the week, by their first copy
+ORDER BY c.size DESC LIMIT 5;     -- the biggest stories, by their first copy
 ```
 
 | Table | Columns | Content |

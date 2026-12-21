@@ -11,8 +11,8 @@ writes it one 15-minute batch at a time; the API opens it read-only.
 
 ## Why
 
-- **One file, no server.** A tester downloads one asset (548 MiB compressed, 1.6 GiB on disk for
-  the week) and calls `/search`. Python's standard library reads it.
+- **One file, no server.** A tester downloads one asset (663 MiB compressed, 2.05 GiB on disk for
+  12 to 21 December) and calls `/search`. Python's standard library reads it.
 - **SQLite covers the contract natively:** idempotent upsert on `url_norm`, BM25 with one weight
   per field (FTS5), filters, joins, and one transaction per batch.
 - **No ANN index at this size.** At 1M docs an exact scan in numpy takes 30 ms, with a recall of
@@ -53,9 +53,9 @@ One transaction per 15-minute batch of gold rows:
 4. **Mark the batch in `batches` and commit.** The batch is searchable at once: nothing to
    retrain, merge or optimize. A second run loads only the batches not marked yet.
 
-Measured on the week: 672 batches, 793,126 documents in 109 s, embeddings included. The file is
-1.66 GiB: `docs` 785 MiB, `vectors` 444 MiB (512 dimensions), the full-text index 190 MiB, the rest in
-`clusters` and the indexes. A full rebuild replays every batch with `load_batch`.
+Measured on 12 to 21 December: 932 batches, 961,339 documents in 172 s, embeddings included. The
+file is 2.05 GiB: `docs` 977 MiB, `vectors` 538 MiB (512 dimensions), the full-text index 221 MiB,
+the rest in `clusters` and the indexes. A full rebuild replays every batch with `load_batch`.
 
 ## Read path: what Storage gives Retrieval
 
@@ -71,14 +71,14 @@ article per story.
 
 ## Packaging
 
-- **Release assets:** `searchart.db.zst` (548 MiB for the week), `gold.tar.zst` (324 MiB: the gold
+- **Release assets:** `searchart.db.zst` (663 MiB), `gold.tar.zst` (395 MiB: the gold
   Parquet files and the dedup state) and `SHA256SUMS`.
 - **`make snapshot`:** merges the full-text index segments, copies the file without free pages
   (`VACUUM INTO`), compresses both assets with zstd level 9 and writes the checksums (25 s).
 - **`make build-from-snapshot`:** fetches the assets through the GitHub API, checks the checksums,
   then unpacks them with Python's standard library. A file that fails its checksum is deleted.
 - **At API start:** the API refuses to run if `snapshot_meta` names another embedding model than
-  its own, then loads the vectors into RAM as float32: 1.5 GiB and about 8 s for the week. A
+  its own, then loads the vectors into RAM as float32: 1.8 GiB and about 10 s. A
   search over them takes 30 ms; numpy has no fast product on int8 or float16 (550 ms measured).
 
 ## Left out of the MVP

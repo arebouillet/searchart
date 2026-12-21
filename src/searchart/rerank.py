@@ -17,8 +17,10 @@ class Reranker:
 def load_reranker(model: str, revision: str, max_tokens: int = 256) -> Reranker:
     import onnxruntime
     from huggingface_hub import snapshot_download
+    from huggingface_hub.utils import disable_progress_bars
     from tokenizers import Tokenizer
 
+    disable_progress_bars()
     path = snapshot_download(model, revision=revision, allow_patterns=["onnx/model.onnx", "tokenizer.json"])
     session = onnxruntime.InferenceSession(f"{path}/onnx/model.onnx", providers=["CPUExecutionProvider"])
     tokenizer = Tokenizer.from_file(f"{path}/tokenizer.json")
@@ -31,4 +33,5 @@ def load_reranker(model: str, revision: str, max_tokens: int = 256) -> Reranker:
                 (("input_ids", "ids"), ("attention_mask", "attention_mask"), ("token_type_ids", "type_ids"))}
         return np.asarray(session.run(None, feed)[0])[:, 0]
 
+    score("warm up", ["warm up"])  # the first run of a session is slow: not on the first query
     return Reranker(model, revision, score)

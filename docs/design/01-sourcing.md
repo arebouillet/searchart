@@ -1,6 +1,6 @@
 # 01 · Sourcing
 
-Sourcing collects one week of English news (2026-12-12 to 2026-12-18 UTC, set in the config),
+Sourcing collects English news over the dates set in the config (12 to 21 December 2026 in the snapshot),
 cleans it, groups the copies of the same dispatch and hands the documents to Storage, 15 minutes of
 news at a time. Transforms use Polars; silver and gold are Parquet files. Measurements and GDELT details are
 in the [appendix](appendix.md#sourcing).
@@ -66,8 +66,9 @@ flowchart LR
 A **batch** is one 15-minute slot. For the slot starting at 12:00, it takes the Article List files
 of 12:00–12:15 and the GKG file stamped 12:15. Sourcing then:
 1. **bronze:** downloads the files and keeps them untouched;
-2. **silver:** keeps the English articles, cleans titles and URLs, joins the GKG names on
-   `url_norm`;
+2. **silver:** keeps the English articles, drops the pages that only list articles (tag, author,
+   archive and search pages, homepages: 4 % of the lines), cleans titles and URLs, joins the GKG
+   names on `url_norm`;
 3. **gold:** groups the copies of the same dispatch into stories, adds one embedding per article
    (title + description, [Retrieval § 3](03-retrieval.md#3-embedding-model)), and writes one file
    for Storage.
@@ -95,11 +96,11 @@ mirror sends with it, written under a temporary name and renamed once complete; 
 marks a complete slot. Silver and gold follow as `data/silver/<T>.parquet` and
 `data/gold/<T>.parquet`.
 
-The offline replay calls `ingest_slot` for each slot of the week. The same function fits a DAG
+The offline replay calls `ingest_slot` for each slot of the window. The same function fits a DAG
 scheduled every 15 minutes: each run handles the slot that just ended, and running the DAG over
 past dates is the backfill. No scheduler in the MVP.
 
-**A missing GKG file** never blocks the week: when it answers 404, the batch goes out without
+**A missing GKG file** never blocks the window: when it answers 404, the batch goes out without
 names, and the run report counts it. A live run would first retry it for up to an hour.
 
 ## 4. What Storage receives

@@ -2,14 +2,14 @@
 .PHONY: help build-from-snapshot build-from-gdelt serve eval explore test snapshot install
 
 help:  ## Show the commands
-	@echo "searchart: a news search engine over one week of GDELT. Commands:"
+	@echo "searchart: a news search engine over ten days of GDELT news. Commands:"
 	@grep -E '^[a-z-]+:.*## ' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*## "} {printf "  make %-20s %s\n", $$1, $$2}'
 
-build-from-snapshot: install  ## Quick, to test the engine: download the week already built (0.9 GB)
+build-from-snapshot: install  ## Quick, to test the engine: download the snapshot already built (1.1 GB)
 	rm -rf data/gold data/searchart.db
 	uv run searchart download
 
-build-from-gdelt: install  ## Slow, to see the pipeline run: rebuild from GDELT the dates in searchart.toml (3.3 GB a week)
+build-from-gdelt: install  ## Slow, to see the pipeline run: rebuild from GDELT the dates in searchart.toml (4.3 GB for 10 days)
 	rm -rf data/silver data/gold data/searchart.db
 	uv run searchart fetch
 	uv run searchart process
