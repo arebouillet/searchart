@@ -28,14 +28,16 @@ writes it one 15-minute batch at a time; the API opens it read-only.
 
 | Table | Columns | Keys and indexes |
 |---|---|---|
-| `docs` | `id` (rowid), `url_norm`, `url`, `domain`, `outlet_name`, `title`, `description`, `names`, `persons`, `organizations`, `locations`, `published_at`, `first_seen_at`, `cluster_id` | `url_norm` unique; `cluster_id` |
+| `docs` | `id` (rowid), `url_norm`, `url`, `domain`, `outlet_name`, `title`, `description`, `names`, `persons`, `organizations`, `locations`, `published_at`, `published_at_source`, `first_seen_at`, `cluster_id` | `url_norm` unique; `cluster_id` |
 | `docs_fts` | FTS5 on `title`, `description`, `names`, words reduced to their stem, content read from `docs` | filled by a trigger on insert into `docs` |
 | `clusters` | `cluster_id`, `size` | primary key `cluster_id` |
 | `vectors` | `id` (= `docs.id`), `v`: int8 × dim | primary key `id` |
 | `snapshot_meta` | `key`, `value`: date range, source, embedding model, version, dim, int8 scale, schema version | primary key `key` |
+| `batches` | `slot`, `docs`: the gold slots loaded, and how many documents each added | primary key `slot` |
 
-`domain` comes from `url` at load time, for the rule of one article per site (Ranking).
-`persons`, `organizations` and `locations` are stored but not indexed.
+`domain` serves the rule of one article per site (Ranking). Times are ISO 8601 text in UTC, and
+lists of names one text joined by `; `. `persons`, `organizations` and `locations` are stored but
+not indexed.
 
 ## Write path: `load_batch(rows)`
 
@@ -43,16 +45,17 @@ One transaction per 15-minute batch of gold rows:
 
 1. **Insert new `docs`**, `ON CONFLICT(url_norm) DO NOTHING`: loading a batch twice changes
    nothing. Never `INSERT OR REPLACE`, which would change the `id` that `vectors` points to.
-2. **Insert their `vectors`.** Gold gives a float32 embedding; it is turned into int8 with one
-   scale, fixed from a sample before the first batch and kept in `snapshot_meta`. Values beyond the
-   scale are clipped.
+2. **Insert their `vectors`.** The title and description of each row are embedded with the model
+   set in `searchart.toml`, then turned from float32 into int8 with one scale: 127 divided by the
+   largest value of the first batch, kept in `snapshot_meta`. Later values beyond it are clipped.
 3. **Upsert `clusters`** with `size = max(size, new size)`. When a story gets new copies, only
    this one row changes: `docs` and the FTS index are not rewritten.
-4. **Commit.** The batch is searchable at once: nothing to retrain, merge or optimize.
+4. **Mark the batch in `batches` and commit.** The batch is searchable at once: nothing to
+   retrain, merge or optimize. A second run loads only the batches not marked yet.
 
-A real batch is about 1,400 rows and loads in about 0.6 s, so a week of 672 batches takes about
-7 minutes, embeddings excluded (estimate from 0.42 s measured for 1,000 rows). A full rebuild
-replays every batch with `load_batch`.
+Measured on the week: 672 batches, 793,126 documents in 109 s, embeddings included. The file is
+1.66 GiB: `docs` 785 MiB, `vectors` 444 MiB (512 dimensions), the BM25 index 190 MiB, the rest in
+`clusters` and the indexes. A full rebuild replays every batch with `load_batch`.
 
 ## Read path: what Storage gives Retrieval
 
@@ -74,7 +77,7 @@ article per story.
 - **`make download`:** fetches the asset, checks the checksum, and decompresses it with Python's
   standard library.
 - **At API start:** the API refuses to run if `snapshot_meta` names another embedding model than
-  its own, then loads the vectors into RAM (1.6 s, 1.5 GB).
+  its own, then loads the vectors into RAM (0.6 s and 390 MiB for the week).
 
 ## Left out of the MVP
 

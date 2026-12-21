@@ -7,8 +7,10 @@ import sys
 from datetime import UTC, datetime
 from pathlib import Path
 
-from searchart.config import load_config
+from searchart.config import Config, load_config
+from searchart.embed import load_embedder
 from searchart.fetch import fetch_window, http_get
+from searchart.load import load_window
 from searchart.process import process_window
 
 
@@ -19,6 +21,7 @@ def main() -> None:
     fetch = sub.add_parser("fetch", help="download the window's GDELT files into bronze")
     fetch.add_argument("--workers", type=int, default=8)
     sub.add_parser("process", help="bronze → silver → gold, slot by slot in time order")
+    sub.add_parser("load", help="gold → searchart.db: documents, BM25 index and embeddings")
     args = parser.parse_args()
 
     _setup_logging()
@@ -27,10 +30,12 @@ def main() -> None:
         sys.exit(_fetch(cfg.start, cfg.end, cfg.data_dir, args.workers))
     if args.command == "process":
         _process(cfg.start, cfg.end, cfg.data_dir)
+    if args.command == "load":
+        _load(cfg)
 
 
 class _StepFormatter(logging.Formatter):
-    """Prefixes each line with its step: [download], [process] or [dedup]."""
+    """Prefixes each line with its step: [download], [process], [dedup], [embed] or [load]."""
 
     def format(self, record: logging.LogRecord) -> str:
         record.step = record.name.removeprefix("searchart.")
@@ -71,6 +76,23 @@ def _process(start: datetime, end: datetime, data_dir: Path) -> None:
              100 * report["join_rate"], report["dropped"])
     dedup_log.info("%d documents, copy share %.0f%%, %d URLs seen again. Report: %s", report["documents"],
                    100 * report["copy_share"], report["seen_again"], path)
+
+
+def _load(cfg: Config) -> None:
+    began = datetime.now(UTC)
+    report = load_window(cfg.start, cfg.end, cfg.data_dir, load_embedder(cfg.model, cfg.revision))
+    report["seconds"] = round((datetime.now(UTC) - began).total_seconds(), 1)
+    report["db_bytes"] = (cfg.data_dir / "searchart.db").stat().st_size
+    path = _write_report(cfg.data_dir, "load", began, report)
+    log = logging.getLogger("searchart.load")
+    if report["missing"]:
+        log.warning("%d slots have no gold file: run `searchart process` first", len(report["missing"]))
+    if report["skipped"] == report["slots"]:
+        log.info("nothing to do: all %d slots already loaded", report["slots"])
+        return
+    log.info("%d slots in %.1f s: %d documents loaded, searchart.db is %.2f GiB. Report: %s",
+             report["slots"] - report["skipped"] - len(report["missing"]), report["seconds"], report["documents"],
+             report["db_bytes"] / 2**30, path)
 
 
 def _write_report(data_dir: Path, name: str, began: datetime, report: dict) -> Path:

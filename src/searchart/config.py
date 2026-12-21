@@ -11,6 +11,8 @@ class Config:
     start: datetime  # first slot start, UTC
     end: datetime  # slots start before this time
     data_dir: Path
+    model: str  # embedding model on the Hugging Face Hub
+    revision: str  # its commit, so that the API embeds queries with the same model
 
 
 def load_config(path: Path = Path("searchart.toml")) -> Config:
@@ -19,4 +21,6 @@ def load_config(path: Path = Path("searchart.toml")) -> Config:
         start=raw["window"]["start"],
         end=raw["window"]["end"],
         data_dir=Path(raw["paths"]["data"]),
+        model=raw["embedding"]["model"],
+        revision=raw["embedding"]["revision"],
     )
