@@ -19,6 +19,10 @@ make test      # tests
 
 The week is set in `searchart.toml`; change it to rebuild another period.
 
+`make build` skips what is already done, so a second run takes a second. It does not notice a
+change to the processing code, nor a period that starts earlier: in both cases, rebuild silver and
+gold from bronze (2 min) with `rm -rf data/gold && make build`.
+
 ## Explore the data
 
 With the [DuckDB](https://duckdb.org/) CLI (`brew install duckdb`), from the repo root:

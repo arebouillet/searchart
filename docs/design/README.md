@@ -115,5 +115,8 @@ To close while building the V0, each with a measurement where it applies:
 - **Site boilerplate:** empty the descriptions that a site repeats on many pages.
 - **Networks of sites:** count a story's size by parent site (`iheart.com`, not each station's
   subdomain), so that one radio network's 600 copies do not inflate the story-size boost.
+- **Code version:** record a hash of `silver.py` and `gold.py` in `state.db` and in a `code_version`
+  column, and rebuild silver and gold by themselves when it changes. A hash of the code, not the git
+  commit: a squash merge changes the commit, not the code.
 - **Listing pages:** a URL seen on 3 days or more (20 846 in the week) is mostly an author, home or
   listing page, not an article: flag it and leave it out of search.
