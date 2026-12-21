@@ -1,7 +1,7 @@
 import base64
 import hashlib
 import json
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 
 import pytest
 
@@ -133,3 +133,17 @@ def test_fetch_window_reports_complete_failed_and_missing_gkg_slots(tmp_path):
     assert [f["slot"] for f in report["failed"]] == ["20261218123000"]
     assert report["gal_files"] == 2
     assert report["gkg_files"] == 1
+
+
+def test_fetch_window_logs_the_plan_before_downloading(tmp_path, caplog):
+    import logging
+
+    from searchart.fetch import fetch_window
+
+    gal, gkg = slot_urls(T)
+    ingest_slot(T, tmp_path, get=FakeGdelt({gal[1]: ok(b"a"), gkg: ok(b"b")}))
+    caplog.set_level(logging.INFO, logger="searchart")
+
+    fetch_window(T, T + timedelta(minutes=30), tmp_path, get=FakeGdelt({}), workers=1)
+
+    assert "2 slots, 1 already complete, 1 to fetch" in caplog.text

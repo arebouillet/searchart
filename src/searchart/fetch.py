@@ -3,6 +3,7 @@
 import base64
 import hashlib
 import json
+import logging
 from collections.abc import Callable, Iterator
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
@@ -12,6 +13,8 @@ from pathlib import Path
 # The Google Cloud Storage mirror: data.gdeltproject.org caches 404s for an hour.
 BASE_URL = "https://storage.googleapis.com/data.gdeltproject.org"
 SLOT = timedelta(minutes=15)
+
+log = logging.getLogger("searchart.download")
 
 
 @dataclass(frozen=True)
@@ -99,8 +102,18 @@ def fetch_window(start: datetime, end: datetime, data_dir: Path, get: Get, worke
         except FetchError as e:
             return {"slot": stamp(t), "error": str(e)}
 
+    todo = list(slots(start, end))
+    complete = sum((Path(data_dir) / "bronze" / stamp(t) / "manifest.json").exists() for t in todo)
+    log.info("%d slots, %d already complete, %d to fetch with %d workers",
+             len(todo), complete, len(todo) - complete, workers)
+    results = []
     with ThreadPoolExecutor(max_workers=workers) as pool:
-        results = sorted(pool.map(one, slots(start, end)), key=lambda r: r["slot"])
+        for t, r in zip(todo, pool.map(one, todo)):
+            results.append(r)
+            if "error" in r:
+                log.warning("slot %s failed: %s", r["slot"], r["error"])
+            if t == todo[-1] or (t + SLOT).date() != t.date():
+                log.info("%s done, %d/%d slots", t.date(), len(results), len(todo))
     done = [r for r in results if "error" not in r]
     return {
         "slots": len(results),

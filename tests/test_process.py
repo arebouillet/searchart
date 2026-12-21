@@ -33,3 +33,15 @@ def test_process_window_skips_the_slots_already_processed(tmp_path):
 
     assert again["skipped"] == 1
     assert again["documents"] == 0
+
+
+def test_process_window_logs_the_plan_then_each_day(tmp_path, caplog):
+    import logging
+
+    write_bronze(tmp_path, [gal_line(URL, "Micron & Nvidia rally on chip demand - CNBC")])
+    caplog.set_level(logging.INFO, logger="searchart")
+
+    process_window(T, T + timedelta(minutes=15), tmp_path)
+
+    assert "1 slots, 0 already processed, 1 to process" in caplog.text
+    assert "2026-12-18: 1 slots, 1 articles kept" in caplog.text
