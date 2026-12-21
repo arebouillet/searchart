@@ -17,6 +17,12 @@ repo = "arebouillet/searchart"
 tag = "snapshot-2026-12-12"
 
 # Retrieval and ranking: V0 values, to tune on the evaluation set. See docs/design/03 and 04.
+# Reads the query with each of the first candidates and scores them: about 140 ms for 50 on a laptop.
+# Remove this section, or set rerank_candidates = 0 in [search], to search without it.
+[rerank]
+model = "Xenova/ms-marco-MiniLM-L-6-v2"
+revision = "a09144355adeed5f58c8ed011d209bf8ee5a1fec"
+
 [search]
 candidates = 200          # per search (full text, vectors), before one article per story and per site
 rrf_k = 60                # reciprocal rank fusion: each list gives 1 / (rrf_k + rank)
@@ -24,7 +30,9 @@ title_weight = 3.0        # BM25 weight of each field
 description_weight = 1.0
 names_weight = 1.0
 min_similarity = 0.2      # a vector candidate below this cosine is too far from the query
-w_recency = 1.0           # score = RRF x (1 + w_recency x freshness + w_size x ln(story size))
-half_life_hours = 48      # freshness halves every 2 days, counted from the end of the snapshot's week
+min_similarity_alone = 0.7  # the same when no query word is in the index: gibberish gets nothing
+rerank_candidates = 50    # the first candidates of the fusion that the reranker reads (0: no re-ranking)
+w_recency = 1.0           # score = relevance x (1 + w_recency x freshness + w_size x ln(story size))
+half_life_hours = 48      # freshness halves every 2 days, counted from the end of the snapshot
 seen_credit = 0.5         # share of the freshness for a date that is only when GDELT saw the page
 w_size = 0.05

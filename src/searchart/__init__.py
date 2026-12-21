@@ -149,9 +149,15 @@ def _engine(cfg: Config, settings=None):
     if not db.exists():
         raise SystemExit(f"{db} not found: run `make build-from-snapshot` first")
     began = time.monotonic()
-    engine = Engine(db, load_embedder(cfg.model, cfg.revision), settings or cfg.search)
-    logging.getLogger("searchart.search").info("%d articles ready to search, loaded in %.1f s",
-                                               len(engine.ids), time.monotonic() - began)
+    reranker = None
+    if cfg.rerank and (settings or cfg.search).rerank_candidates:
+        from searchart.rerank import load_reranker
+
+        reranker = load_reranker(*cfg.rerank)
+    engine = Engine(db, load_embedder(cfg.model, cfg.revision), settings or cfg.search, reranker)
+    logging.getLogger("searchart.search").info(
+        "%d articles ready to search, %s, loaded in %.1f s", len(engine.ids),
+        f"re-ranked by {cfg.rerank[0]}" if reranker else "no re-ranking", time.monotonic() - began)
     return engine
 
 

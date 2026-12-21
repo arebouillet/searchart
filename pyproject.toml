@@ -6,6 +6,7 @@ requires-python = ">=3.14"
 dependencies = [
     "fastapi>=0.168.4",
     "model2vec>=0.13.0",
+    "onnxruntime>=1.32.0",
     "polars>=2.2.0",
     "requests>=2.34.2",
     "uvicorn>=0.58.0",

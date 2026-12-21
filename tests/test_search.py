@@ -1,5 +1,6 @@
 from datetime import UTC, datetime, timedelta
 
+import numpy as np
 import pytest
 from fastapi.testclient import TestClient
 
@@ -142,3 +143,43 @@ def test_the_api_takes_a_limit_from_1_to_50(tmp_path):
     assert len(client.get("/search", params={"q": "floods valencia", "limit": 7}).json()["results"]) == 7
     assert client.get("/search", params={"q": "floods valencia", "limit": 0}).status_code == 422
     assert client.get("/search", params={"q": "floods valencia", "limit": 51}).status_code == 422
+
+
+class FakeReranker:
+    """Scores each text with the logit given for a phrase it contains, 0 otherwise; records its calls."""
+
+    def __init__(self, logits):
+        self.logits, self.calls = logits, []
+
+    def score(self, query, texts):
+        self.calls.append((query, list(texts)))
+        return np.array([next((v for k, v in self.logits.items() if k in t), 0.0) for t in texts])
+
+
+def test_when_no_query_word_is_in_the_index_the_vectors_alone_need_a_high_similarity(tmp_path):
+    rows = [gold_row("bbc.co.uk/b", "Floods hit Valencia")]
+    e = engine(tmp_path, rows, {"Floods": B, "zorvex": [0.8, 0.6, 0.0, 0.0], "floods": [0.8, 0.6, 0.0, 0.0]})
+
+    assert e.search("zorvex blintap") == []
+    assert urls(e.search("floods blintap")) == ["https://www.bbc.co.uk/b"]
+
+
+def test_the_reranker_reorders_the_candidates_by_reading_the_title_and_the_description(tmp_path):
+    rows = [gold_row("cnbc.com/a", "Floods hit Valencia", description="Rain everywhere."),
+            gold_row("bbc.co.uk/b", "Floods: what we know")]
+    reranker = FakeReranker({"hit Valencia": -5.0, "what we know": 5.0})
+    e = engine(tmp_path, rows, {"Floods": B, "floods": B})
+    e.reranker = reranker
+
+    assert urls(e.search("floods valencia")) == ["https://www.bbc.co.uk/b", "https://www.cnbc.com/a"]
+    assert sorted(reranker.calls[0][1]) == ["Floods hit Valencia. Rain everywhere.", "Floods: what we know"]
+
+
+def test_only_the_first_candidates_are_reranked_and_returned(tmp_path):
+    rows = [gold_row(f"site{i}.com/a", f"Floods hit Valencia, report {i}") for i in range(8)]
+    reranker = FakeReranker({})
+    e = engine(tmp_path, rows, {"Floods": B, "floods": B}, settings=Settings(rerank_candidates=3))
+    e.reranker = reranker
+
+    assert len(e.search("floods valencia")) == 3
+    assert len(reranker.calls[0][1]) == 3

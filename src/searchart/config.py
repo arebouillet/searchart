@@ -18,6 +18,7 @@ class Config:
     repo: str  # the GitHub repo whose Release holds the snapshot
     tag: str  # the Release
     search: Settings = field(default_factory=Settings)  # retrieval and ranking knobs
+    rerank: tuple[str, str] | None = None  # the reranker's model and revision; None: no re-ranking
 
 
 def load_config(path: Path = Path("searchart.toml")) -> Config:
@@ -31,4 +32,5 @@ def load_config(path: Path = Path("searchart.toml")) -> Config:
         repo=raw["snapshot"]["repo"],
         tag=raw["snapshot"]["tag"],
         search=Settings(**raw.get("search", {})),
+        rerank=(raw["rerank"]["model"], raw["rerank"]["revision"]) if "rerank" in raw else None,
     )
