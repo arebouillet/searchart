@@ -150,14 +150,14 @@ def _engine(cfg: Config, settings=None):
         raise SystemExit(f"{db} not found: run `make build-from-snapshot` first")
     began = time.monotonic()
     reranker = None
-    if cfg.rerank and (settings or cfg.search).rerank_candidates:
+    if cfg.rerank and ((settings or cfg.search).rerank_from_bm25 or (settings or cfg.search).rerank_from_vectors):
         from searchart.rerank import load_reranker
 
         reranker = load_reranker(*cfg.rerank)
     engine = Engine(db, load_embedder(cfg.model, cfg.revision), settings or cfg.search, reranker)
     logging.getLogger("searchart.search").info(
         "%d articles ready to search, %s, loaded in %.1f s", len(engine.ids),
-        f"re-ranked by {cfg.rerank[0]}" if reranker else "no re-ranking", time.monotonic() - began)
+        f"re-ranked by {reranker.model}" if reranker else "no re-ranking", time.monotonic() - began)
     return engine
 
 

@@ -175,11 +175,24 @@ def test_the_reranker_reorders_the_candidates_by_reading_the_title_and_the_descr
     assert sorted(reranker.calls[0][1]) == ["Floods hit Valencia. Rain everywhere.", "Floods: what we know"]
 
 
-def test_only_the_first_candidates_are_reranked_and_returned(tmp_path):
+def test_only_the_first_candidates_of_each_search_are_reranked_and_returned(tmp_path):
     rows = [gold_row(f"site{i}.com/a", f"Floods hit Valencia, report {i}") for i in range(8)]
     reranker = FakeReranker({})
-    e = engine(tmp_path, rows, {"Floods": B, "floods": B}, settings=Settings(rerank_candidates=3))
+    e = engine(tmp_path, rows, {"Floods": B, "floods": B},
+               settings=Settings(rerank_from_bm25=3, rerank_from_vectors=0))
     e.reranker = reranker
 
     assert len(e.search("floods valencia")) == 3
     assert len(reranker.calls[0][1]) == 3
+
+
+def test_the_reranker_reads_the_candidates_of_both_searches(tmp_path):
+    rows = [gold_row("cnbc.com/a", "Floods hit Valencia"), gold_row("bbc.co.uk/b", "Storm damage in Spain")]
+    reranker = FakeReranker({})
+    e = engine(tmp_path, rows, {"Floods": [0.0, 0.8, 0.6, 0.0], "floods": B, "Storm": B},
+               settings=Settings(rerank_from_bm25=1, rerank_from_vectors=1))
+    e.reranker = reranker
+
+    e.search("floods valencia")
+
+    assert sorted(reranker.calls[0][1]) == ["Floods hit Valencia", "Storm damage in Spain"]

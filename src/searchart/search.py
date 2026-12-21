@@ -3,8 +3,8 @@ article per story and per site. No LLM at query time.
 
 Retrieval: the full-text index (FTS5 finds the articles with any of the query words, BM25 ranks
 them) and the vectors (exact cosine over every article, in RAM), merged by reciprocal rank fusion.
-Re-ranking: a small cross-encoder reads the query with each of the first candidates and gives its
-relevance, from 0 to 1. Without a reranker, the relevance is the fusion score.
+Re-ranking: a small cross-encoder reads the query with each of the first candidates of both
+searches and gives its relevance, from 0 to 1. Without a reranker, the relevance is the fusion score.
 Ranking: score = relevance x (1 + w_recency x freshness + w_size x ln(story size)).
 """
 
@@ -41,7 +41,8 @@ class Settings:
     names_weight: float = 1.0
     min_similarity: float = 0.2  # below it, a vector candidate is too far from the query
     min_similarity_alone: float = 0.7  # the same when no query word is in the index: gibberish gets nothing
-    rerank_candidates: int = 50  # the first candidates of the fusion that the reranker reads; the rest are dropped
+    rerank_from_bm25: int = 10  # the reranker reads these first candidates of each search; the rest are dropped
+    rerank_from_vectors: int = 40
     w_recency: float = 1.0
     half_life_hours: float = 48.0
     seen_credit: float = 0.5  # share of the freshness bonus for a date that is only when GDELT saw the page
@@ -91,13 +92,16 @@ class Engine:
         for ranked in (lexical, semantic):
             for rank, doc_id in enumerate(ranked, start=1):
                 rrf[doc_id] = rrf.get(doc_id, 0.0) + 1 / (s.rrf_k + rank)
-        relevance = self._rerank(q, rrf) if self.reranker and rrf else rrf
-        return self._rank(relevance, limit or s.results)
+        if self.reranker and rrf:
+            pool = list(dict.fromkeys(lexical[: s.rerank_from_bm25] + semantic[: s.rerank_from_vectors]))
+            return self._rank(self._rerank(q, pool), limit or s.results)
+        return self._rank(rrf, limit or s.results)
 
-    def _rerank(self, q: str, rrf: dict[int, float]) -> dict[int, float]:
-        """The reranker's relevance (0 to 1) of the first candidates of the fusion."""
+    def _rerank(self, q: str, top: list[int]) -> dict[int, float]:
+        """The reranker's relevance (0 to 1) of each candidate, from its title and description."""
         assert self.reranker
-        top = sorted(rrf, key=rrf.__getitem__, reverse=True)[: self.settings.rerank_candidates]
+        if not top:
+            return {}
         texts = dict(self.con.execute(
             "SELECT id, title || coalesce('. ' || nullif(description, ''), '') FROM docs "
             f"WHERE id IN ({','.join('?' * len(top))})", top))
@@ -135,7 +139,8 @@ class Engine:
         for doc_id, title, url, domain, outlet, published_at, source, cluster_id, size in rows:
             boost = (s.w_recency * freshness(_time(published_at), source, self.now, s)
                      + s.w_size * math.log(max(size, 1)))
-            scored.append((relevance[doc_id] * (1 + boost), doc_id, title, url, domain, outlet, published_at, cluster_id))
+            scored.append((relevance[doc_id] * (1 + boost), doc_id, title, url, domain, outlet, published_at,
+                           cluster_id))
         results, stories, sites = [], set(), set()
         for _, _, title, url, domain, outlet, published_at, cluster_id in sorted(scored, reverse=True):
             if cluster_id in stories or domain in sites:
