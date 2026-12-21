@@ -90,17 +90,17 @@ the end of the slot. Older periods get fewer names ([appendix](appendix.md#measu
 
 **One function per slot.** Raw ingestion is a single function, `ingest_slot(T)`, where `T` is the
 slot start in UTC. It downloads the files of the slot into `data/bronze/<T>/` and skips the files
-already there, so running it twice is safe. A file is written under a temporary name and renamed
-once complete; a GKG file is checked against the md5 in GDELT's master file list. Silver and gold
-follow as `data/silver/<T>.parquet` and `data/gold/<T>.parquet`.
+already there, so running it twice is safe. Every file is checked against the md5 that the GDELT
+mirror sends with it, written under a temporary name and renamed once complete; a `manifest.json`
+marks a complete slot. Silver and gold follow as `data/silver/<T>.parquet` and
+`data/gold/<T>.parquet`.
 
 The offline replay calls `ingest_slot` for each slot of the week. The same function fits a DAG
 scheduled every 15 minutes: each run handles the slot that just ended, and running the DAG over
 past dates is the backfill. No scheduler in the MVP.
 
-**A missing GKG file** never blocks the week. Live, the run retries for up to one hour; in a
-backfill, a GKG file absent from the master file list is not waited for. The batch then goes out
-without names, and the run report counts it.
+**A missing GKG file** never blocks the week: when it answers 404, the batch goes out without
+names, and the run report counts it. A live run would first retry it for up to an hour.
 
 ## 4. What Storage receives
 

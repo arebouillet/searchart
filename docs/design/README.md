@@ -103,3 +103,8 @@ To close while building the V0, each with a measurement where it applies:
 5. **Boosts:** the formula and its weights ([Ranking](04-ranking.md)).
 6. **Edge queries:** an empty query rejected (422); a query with few matches returns fewer than 5
    results.
+
+## Improvements, after the V0
+
+- **Live ingestion:** run `ingest_slot` from a 15-minute DAG, retrying a missing GKG file for up to
+  an hour.
