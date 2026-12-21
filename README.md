@@ -30,9 +30,42 @@ Requires [uv](https://docs.astral.sh/uv/) and Python 3.14; `make explore` also n
 ```sh
 make                       # lists the commands
 make build-from-snapshot   # dependencies, then the week already built
+make serve                 # the search API on http://127.0.0.1:8000
 make explore               # browse the data in DuckDB
 make test                  # tests
 ```
+
+## Search
+
+`make serve` loads the week (about 10 s, 1.5 GB of RAM for the vectors), then answers
+`GET /search?q=`:
+
+```sh
+curl 'http://127.0.0.1:8000/search?q=netflix+world+cup'
+```
+
+```json
+{
+  "query": "netflix world cup",
+  "results": [
+    {
+      "title": "Netflix wins US rights for 2030 and 2034 World Cup",
+      "url": "https://www.rte.ie/news/business/2026/1218/1603333-netflix-wins-us-rights-for-2030-and-2034-world-cup/",
+      "source": "RTE.ie",
+      "published_at": "2026-12-18T07:45:00Z"
+    }
+  ]
+}
+```
+
+At most 5 results, one per story and one per site; `source` is the outlet's name, else the site.
+An empty `q` gets a 422. The OpenAPI page is on `/docs`. Without the API, from the terminal:
+`uv run searchart search "netflix world cup"`.
+
+How a search works: the query goes to the full-text index (any of its words, BM25 ranking) and to
+the vectors (closeness of meaning); the two lists are merged, then fresher articles and bigger
+stories get a bonus. The details are in [Retrieval](docs/design/03-retrieval.md) and
+[Ranking](docs/design/04-ranking.md); every setting is in `[search]` of `searchart.toml`.
 
 ## Rebuild from GDELT
 

@@ -66,7 +66,7 @@ Measured on the week: 672 batches, 793,126 documents in 109 s, embeddings includ
 | `fetch(ids)`, fusion, boosts, one article per story | SQLite and the app | 1 / 1 ms |
 | Whole search, top 5 | | 52 / 89 ms |
 
-Each search returns 100 to 200 candidates, so that 5 distinct stories remain after keeping one
+Each search returns 200 candidates, so that 5 distinct stories remain after keeping one
 article per story.
 
 ## Packaging
@@ -78,7 +78,8 @@ article per story.
 - **`make build-from-snapshot`:** fetches the assets through the GitHub API, checks the checksums,
   then unpacks them with Python's standard library. A file that fails its checksum is deleted.
 - **At API start:** the API refuses to run if `snapshot_meta` names another embedding model than
-  its own, then loads the vectors into RAM (0.6 s and 390 MiB for the week).
+  its own, then loads the vectors into RAM as float32: 1.5 GiB and about 8 s for the week. A
+  search over them takes 30 ms; numpy has no fast product on int8 or float16 (550 ms measured).
 
 ## Left out of the MVP
 

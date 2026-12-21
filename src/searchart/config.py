@@ -1,9 +1,11 @@
 """The build settings, read from searchart.toml at the repo root."""
 
 import tomllib
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import datetime
 from pathlib import Path
+
+from searchart.search import Settings
 
 
 @dataclass(frozen=True)
@@ -15,6 +17,7 @@ class Config:
     revision: str  # its commit, so that the API embeds queries with the same model
     repo: str  # the GitHub repo whose Release holds the snapshot
     tag: str  # the Release
+    search: Settings = field(default_factory=Settings)  # retrieval and ranking knobs
 
 
 def load_config(path: Path = Path("searchart.toml")) -> Config:
@@ -27,4 +30,5 @@ def load_config(path: Path = Path("searchart.toml")) -> Config:
         revision=raw["embedding"]["revision"],
         repo=raw["snapshot"]["repo"],
         tag=raw["snapshot"]["tag"],
+        search=Settings(**raw.get("search", {})),
     )
