@@ -84,7 +84,7 @@ flowchart LR
 |---|---|---|
 | Sourcing | Download GDELT, keep the raw files, clean, join, group copies into stories | One Parquet file per 15-minute batch, keyed by `url_norm`: schema in [Sourcing § 4](01-sourcing.md#4-what-storage-receives) |
 | Storage | Embed, then keep documents, the full-text index and the vectors, batch by batch | The snapshot: one SQLite file plus its checksum |
-| Retrieval | Turn a query into scored candidates | 100 to 200 candidates |
+| Retrieval | Turn a query into scored candidates | 200 candidates per search, merged |
 | Ranking | Order the candidates, keep one per story and per site | 5 results |
 
 ## Cross-cutting
@@ -93,23 +93,21 @@ flowchart LR
   looking at the data, and each result is judged without knowing which option produced it. The
   first example is the choice of the dataset
   ([Sourcing § 1](01-sourcing.md#1-two-datasets-compared-gdelt-chosen)).
-- **Configuration.** The date window and the embedding model live in one config file; the snapshot
-  records them.
+- **Configuration.** The date window, the embedding model and every search setting live in one
+  config file, `searchart.toml`; the snapshot records the window and the model.
 - **Observability.** Every run writes a report: files, rows kept and dropped by reason, join rate,
   share of copies.
 
 ## Open points
 
-To close while building the V0, each with a measurement where it applies:
-1. **Embedding model:** measure 2 or 3 small local models ([Retrieval § 3](03-retrieval.md#3-embedding-model)).
-2. **Candidates per search:** 100 to 200 ([Retrieval § 1](03-retrieval.md#1-two-searches-one-list)).
-3. **The query:** used as typed, stopwords removed for BM25 ([Retrieval § 4](03-retrieval.md#4-the-query)).
-4. **Evaluation set:** about 50 searches, judged blind, scored by kind of query
+The V0 runs end to end with first values for every setting. What is left is measured on the
+evaluation set:
+1. **Evaluation set:** about 50 searches, judged blind, scored by kind of query
    ([Retrieval § 5](03-retrieval.md#5-evaluation)).
-5. **Boosts:** freshness weighs strongly; the formula, its weights and how far to trust a `seen`
-   date ([Ranking](04-ranking.md)).
-6. **Edge queries:** an empty query rejected (422); a query with few matches returns fewer than 5
-   results.
+2. **Search settings:** the BM25 field weights, the minimum similarity, the two boost weights and
+   the freshness half-life ([Retrieval § 2](03-retrieval.md#2-merging-reciprocal-rank-fusion-rrf),
+   [Ranking](04-ranking.md)).
+3. **Embedding model:** measure 2 or 3 small local models ([Retrieval § 3](03-retrieval.md#3-embedding-model)).
 
 ## Improvements, after the V0
 

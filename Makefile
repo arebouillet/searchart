@@ -1,5 +1,5 @@
 .DEFAULT_GOAL := help
-.PHONY: help build-from-snapshot build-from-gdelt explore test snapshot install
+.PHONY: help build-from-snapshot build-from-gdelt serve explore test snapshot install
 
 help:  ## Show the commands
 	@echo "searchart: a news search engine over one week of GDELT. Commands:"
@@ -14,6 +14,9 @@ build-from-gdelt: install  ## Slow, to see the pipeline run: rebuild from GDELT 
 	uv run searchart fetch
 	uv run searchart process
 	uv run searchart load
+
+serve:  ## Start the search API on http://127.0.0.1:8000/search?q= (after a build)
+	uv run searchart serve
 
 explore:  ## Open the data in DuckDB's web interface (needs the duckdb CLI)
 	duckdb -init explore.sql -ui data/explore.duckdb

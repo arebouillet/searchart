@@ -5,6 +5,7 @@ import json
 import logging
 import sqlite3
 import sys
+import time
 from datetime import UTC, datetime
 from pathlib import Path
 
@@ -26,6 +27,11 @@ def main() -> None:
     sub.add_parser("load", help="gold → searchart.db: documents, full-text index and embeddings")
     sub.add_parser("snapshot", help="compress searchart.db and gold into data/snapshot/ for a GitHub Release")
     sub.add_parser("download", help="download searchart.db and gold from the GitHub Release")
+    serve = sub.add_parser("serve", help="start the search API: GET /search?q=")
+    serve.add_argument("--host", default="127.0.0.1")
+    serve.add_argument("--port", type=int, default=8000)
+    search = sub.add_parser("search", help="print the 5 results of a query")
+    search.add_argument("query")
     args = parser.parse_args()
 
     _setup_logging()
@@ -40,10 +46,14 @@ def main() -> None:
         _snapshot(cfg)
     if args.command == "download":
         _download(cfg)
+    if args.command == "serve":
+        _serve(cfg, args.host, args.port)
+    if args.command == "search":
+        _search(cfg, args.query)
 
 
 class _StepFormatter(logging.Formatter):
-    """Prefixes each line with its step: [download], [process], [dedup], [embed], [load] or [snapshot]."""
+    """Prefixes each line with its step: [download], [process], [dedup], [embed], [load], [snapshot] or [search]."""
 
     def format(self, record: logging.LogRecord) -> str:
         record.step = record.name.removeprefix("searchart.")
@@ -123,6 +133,38 @@ def _download(cfg: Config) -> None:
     con.close()
     log.info("searchart.db: %d documents from %s to %s, embedded with %s", docs, meta["window_start"],
              meta["window_end"], meta["embedding_model"])
+
+
+def _engine(cfg: Config):
+    from searchart.search import Engine
+
+    db = cfg.data_dir / "searchart.db"
+    if not db.exists():
+        raise SystemExit(f"{db} not found: run `make build-from-snapshot` first")
+    began = time.monotonic()
+    engine = Engine(db, load_embedder(cfg.model, cfg.revision), cfg.search)
+    logging.getLogger("searchart.search").info("%d articles ready to search, loaded in %.1f s",
+                                               len(engine.ids), time.monotonic() - began)
+    return engine
+
+
+def _serve(cfg: Config, host: str, port: int) -> None:
+    import uvicorn
+
+    from searchart.api import create_app
+
+    app = create_app(_engine(cfg))
+    logging.getLogger("searchart.search").info("try http://%s:%d/search?q=bank+of+japan, docs on /docs", host, port)
+    uvicorn.run(app, host=host, port=port)
+
+
+def _search(cfg: Config, query: str) -> None:
+    engine = _engine(cfg)
+    began = time.monotonic()
+    results = engine.search(query)
+    print(f"\n{len(results)} results for {query!r} in {1000 * (time.monotonic() - began):.0f} ms\n")
+    for i, r in enumerate(results, start=1):
+        print(f"{i}. {r['title']}\n   {r['source']}, {r['published_at']}\n   {r['url']}\n")
 
 
 def _write_report(data_dir: Path, name: str, began: datetime, report: dict) -> Path:

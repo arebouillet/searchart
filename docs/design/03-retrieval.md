@@ -1,6 +1,6 @@
 # 03 · Retrieval
 
-Retrieval turns a free-text query into 100 to 200 candidates for Ranking. It runs two searches
+Retrieval turns a free-text query into candidates for Ranking (200 per search in the V0). It runs two searches
 over the snapshot and merges them into one list. No LLM runs at query time.
 
 ## 1. Two searches, one list
@@ -10,7 +10,7 @@ over the snapshot and merges them into one list. No LLM runs at query time.
 | Finds | exact words, names, rare terms | the same topic in other words, vague questions |
 | Over | title, description and GKG names, one weight per field | an embedding (a vector of the meaning) of title + description, one per article |
 | Engine | SQLite FTS5 finds the articles with the words, BM25 ranks them ([Storage](02-storage.md)) | exact scan in numpy ([Storage](02-storage.md)) |
-| Returns | top 100 to 200 | top 100 to 200 |
+| Returns | top 200 | top 200, above a minimum similarity (0.2 in the V0) |
 
 **Why both.** The dataset comparison ([Sourcing § 1](01-sourcing.md#1-two-datasets-compared-gdelt-chosen))
 used BM25 alone. It does well on topics (74–78 % good results in the top 5) and, with the names,
@@ -23,6 +23,12 @@ BM25 scores and vector similarities have no common scale. RRF uses ranks only: e
 document `1 / (60 + rank)` points, and the points add up. A document 1st in BM25 and 10th in the
 vector search scores 1/61 + 1/70. Nothing to tune. A weighted sum of normalized scores can be
 measured later on the evaluation set if RRF falls short.
+
+**V0 settings**, all in `[search]` of `searchart.toml`, to tune on the evaluation set: 200
+candidates per search, RRF k = 60, BM25 field weights title 3, description 1, names 1 (the title
+says the topic; the GKG names carry noise, such as the reporter's name), minimum similarity 0.2.
+The similarity floor keeps a query far from every article from returning 5 random ones; 0.2 is
+still too low for this model (a nonsense query gets 5 results), to raise on the evaluation set.
 
 ## 3. Embedding model
 
