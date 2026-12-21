@@ -54,7 +54,8 @@ def test_make_snapshot_writes_the_compressed_files_and_their_checksums(tmp_path)
                     for name in ("gold.tar.zst", "searchart.db.zst")}
 
 
-def test_a_snapshot_downloaded_from_the_release_gives_back_the_database_and_gold(tmp_path):
+def test_a_snapshot_downloaded_from_the_release_gives_back_the_database_and_gold(tmp_path, caplog):
+    caplog.set_level("INFO", logger="searchart")
     make_snapshot(built(tmp_path / "maintainer"))
     release = FakeRelease(tmp_path / "maintainer" / "snapshot")
     reviewer = tmp_path / "reviewer"
@@ -67,6 +68,7 @@ def test_a_snapshot_downloaded_from_the_release_gives_back_the_database_and_gold
     assert sorted(p.name for p in (reviewer / "gold").iterdir()) == [
         "20261212000000.parquet", "20261212001500.parquet", "state.db"]
     assert sorted(p.name for p in reviewer.iterdir()) == ["gold", "searchart.db"]
+    assert "searchart.db.zst: checksum OK, unpacked" in caplog.text
 
 
 def test_a_corrupted_download_is_refused_and_leaves_nothing_behind(tmp_path):

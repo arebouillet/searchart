@@ -67,6 +67,7 @@ def download_snapshot(repo: str, tag: str, data_dir: Path, open_url: OpenUrl) ->
             raise SystemExit(f"{name}: the checksum does not match {SUMS}; run `make setup` again")
         _unpack(part, data_dir) if name == GOLD else _decompress(part, data_dir / "searchart.db")
         part.unlink()
+        log.info("%s: checksum OK, unpacked", name)
     return {"downloaded": todo}
 
 
