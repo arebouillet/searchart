@@ -61,7 +61,7 @@ replays every batch with `load_batch`.
 | `bm25(query, k)`: top k, field weights set by Retrieval | SQLite FTS5 | 20 / 57 ms |
 | `knn(vector, k)`: exact cosine top k | numpy over the vectors loaded at startup | 31 / 34 ms |
 | `fetch(ids)`, fusion, boosts, one article per story | SQLite and the app | 1 / 1 ms |
-| Whole search, top 5 (target: p95 ≤ 150 ms) | | 52 / 89 ms |
+| Whole search, top 5 | | 52 / 89 ms |
 
 Each search returns 100 to 200 candidates, so that 5 distinct stories remain after keeping one
 article per story.

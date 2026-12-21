@@ -43,7 +43,8 @@ One endpoint, `GET /search?q=<free text>`, returns the 5 most relevant articles 
 
 - 4 fields per result: `title`, `url`, `source` (the outlet name, else its domain) and
   `published_at`. More may come later.
-- Served with FastAPI, p95 ≤ 150 ms server side.
+- Served with FastAPI. Latency is measured and reported, not a target: the measured search takes
+  under 0.1 s ([Storage](02-storage.md#read-path-what-storage-gives-retrieval)).
 
 ## Constraints
 
