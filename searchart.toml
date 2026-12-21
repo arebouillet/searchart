@@ -1,7 +1,7 @@
-# One week of English news. Slots start in [start, end), UTC.
+# English news, from start to end: the slots start in [start, end), UTC.
 [window]
 start = 2026-12-12T00:00:00Z
-end = 2026-12-19T00:00:00Z
+end = 2026-12-21T17:00:00Z
 
 [paths]
 data = "data"
