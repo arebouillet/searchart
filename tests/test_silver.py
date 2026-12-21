@@ -102,3 +102,27 @@ def test_silver_slot_without_gkg_file_keeps_articles_without_names(tmp_path):
     assert row["names"] == []
     assert row["published_at"] == datetime(2026, 12, 18, 11, 14, 4, tzinfo=UTC)
     assert stats["joined"] == 0
+
+
+def test_silver_slot_records_where_the_publication_date_comes_from(tmp_path):
+    precise = "<PAGE_PRECISEPUBTIMESTAMP>20261218110000</PAGE_PRECISEPUBTIMESTAMP>"
+    write_bronze(
+        tmp_path,
+        [
+            gal_line("https://a.com/gkg", "Dated by the GKG"),
+            gal_line("https://b.com/gdelt", "Dated by GDELT", date="2026-12-18T09:30:00.000Z"),
+            gal_line("https://c.com/seen", "Only the crawl time", date="2026-12-18T12:01:00.000Z"),
+            gal_line("https://d.com/none", "No date at all", date=None),
+        ],
+        [gkg_row("https://a.com/gkg", extras=precise)],
+    )
+    silver_slot(T, tmp_path)
+
+    rows = {r["url_norm"]: r for r in pl.read_parquet(tmp_path / "silver" / f"{SLOT}.parquet").to_dicts()}
+    assert rows["a.com/gkg"]["published_at_source"] == "gkg"
+    assert rows["a.com/gkg"]["published_at"] == datetime(2026, 12, 18, 11, 0, tzinfo=UTC)
+    assert rows["b.com/gdelt"]["published_at_source"] == "gdelt"
+    assert rows["b.com/gdelt"]["published_at"] == datetime(2026, 12, 18, 9, 30, tzinfo=UTC)
+    assert rows["c.com/seen"]["published_at_source"] == "seen"
+    assert rows["d.com/none"]["published_at_source"] == "seen"
+    assert rows["d.com/none"]["published_at"] == T

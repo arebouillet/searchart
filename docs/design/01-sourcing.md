@@ -111,6 +111,7 @@ stories that got copies.
 |---|---|
 | `url`, `title`, `description`, `outlet_name` | Article List |
 | `published_at` | the GKG precise publication time when present, else the Article List `date` |
+| `published_at_source` | `gkg` (precise time in the GKG), `gdelt` (the Article List date) or `seen` (only the time GDELT saw the page, a few hours after publication); an Article List date inside the slot counts as `seen` |
 | `names`, `persons`, `organizations`, `locations` | GKG |
 | `first_seen_at` | the batch slot `T` |
 | `cluster_id`, `cluster_size` | grouping of copies |

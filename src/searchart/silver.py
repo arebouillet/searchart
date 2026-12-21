@@ -19,7 +19,7 @@ from urllib.parse import parse_qsl, urlencode, urlsplit
 
 import polars as pl
 
-from searchart.fetch import stamp
+from searchart.fetch import SLOT, stamp
 
 csv.field_size_limit(sys.maxsize)  # some GKG fields are huge
 
@@ -35,6 +35,7 @@ SCHEMA = {
     "title_key": pl.String,
     "description": pl.String,
     "published_at": UTC_TIME,
+    "published_at_source": pl.String,
     "names": pl.List(pl.String),
     "persons": pl.List(pl.String),
     "organizations": pl.List(pl.String),
@@ -100,6 +101,7 @@ def silver_slot(t: datetime, data_dir: Path) -> dict:
 def _row(article: dict, key: str, title: str, names: dict | None, t: datetime) -> dict:
     names = names or {}
     outlet = article.get("outletName") or ""
+    published_at, source = _published_at(names.get("precise"), _iso(article.get("date")), t)
     return {
         "url_norm": key,
         "url": article["url"],
@@ -108,13 +110,25 @@ def _row(article: dict, key: str, title: str, names: dict | None, t: datetime) -
         "title": title,
         "title_key": title_key(title, outlet),
         "description": html.unescape(article.get("desc") or "").strip(),
-        "published_at": names.get("precise") or _iso(article.get("date")) or t,
+        "published_at": published_at,
+        "published_at_source": source,
         "names": names.get("names", []),
         "persons": names.get("persons", []),
         "organizations": names.get("organizations", []),
         "locations": names.get("locations", []),
         "first_seen_at": t,
     }
+
+
+def _published_at(precise: datetime | None, gdelt_date: datetime | None, t: datetime) -> tuple[datetime, str]:
+    """The publication time and where it comes from: "gkg" (precise time in the GKG), "gdelt"
+    (the Article List date, when it falls outside the slot) or "seen" (only the time GDELT saw
+    the page: an upper bound of the publication time)."""
+    if precise:
+        return precise, "gkg"
+    if gdelt_date and not t <= gdelt_date < t + SLOT:
+        return gdelt_date, "gdelt"
+    return gdelt_date or t, "seen"
 
 
 def _gal_lines(paths: Iterable[Path]) -> Iterable[str]:

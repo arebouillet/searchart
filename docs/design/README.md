@@ -101,7 +101,8 @@ To close while building the V0, each with a measurement where it applies:
 3. **The query:** used as typed, stopwords removed for BM25 ([Retrieval § 4](03-retrieval.md#4-the-query)).
 4. **Evaluation set:** about 50 searches, judged blind, scored by kind of query
    ([Retrieval § 5](03-retrieval.md#5-evaluation)).
-5. **Boosts:** the formula and its weights ([Ranking](04-ranking.md)).
+5. **Boosts:** freshness weighs strongly; the formula, its weights and how far to trust a `seen`
+   date ([Ranking](04-ranking.md)).
 6. **Edge queries:** an empty query rejected (422); a query with few matches returns fewer than 5
    results.
 
@@ -114,3 +115,5 @@ To close while building the V0, each with a measurement where it applies:
 - **Site boilerplate:** empty the descriptions that a site repeats on many pages.
 - **Networks of sites:** count a story's size by parent site (`iheart.com`, not each station's
   subdomain), so that one radio network's 600 copies do not inflate the story-size boost.
+- **Listing pages:** a URL seen on 3 days or more (20 846 in the week) is mostly an author, home or
+  listing page, not an article: flag it and leave it out of search.

@@ -43,7 +43,8 @@ SELECT title, outlet_name, cluster_size FROM gold ORDER BY cluster_size DESC LIM
 | `domain`, `outlet_name` | text | the site and the outlet's name |
 | `title`, `description` | text | as published, HTML entities decoded |
 | `title_key` | text | the title used to find copies: no outlet suffix, lowercase, no punctuation |
-| `published_at` | timestamp | the GKG precise publication time, else the Article List date |
+| `published_at` | timestamp | the publication time: the GKG precise time, else the Article List date, else the slot |
+| `published_at_source` | text | where `published_at` comes from: `gkg` (precise time in the GKG), `gdelt` (the Article List date) or `seen` (only the time GDELT saw the page, a few hours after publication) |
 | `names`, `persons`, `organizations`, `locations` | list of text | from the GKG, empty when the article has no GKG row |
 | `first_seen_at` | timestamp | the slot in which GDELT listed the article |
 | `cluster_id`, `cluster_size` | text, integer | gold only: the story (its first copy's `url_norm`) and its size so far |
