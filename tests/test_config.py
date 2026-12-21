@@ -9,6 +9,7 @@ def test_load_config_reads_the_window_and_the_data_dir(tmp_path):
     path.write_text(
         "[window]\nstart = 2026-12-12T00:00:00Z\nend = 2026-12-19T00:00:00Z\n\n[paths]\ndata = \"data\"\n"
         "\n[embedding]\nmodel = \"minishlab/potion-retrieval-32M\"\nrevision = \"6fc8051\"\n"
+        "\n[snapshot]\nrepo = \"arebouillet/searchart\"\ntag = \"snapshot-2026-12-12\"\n"
     )
 
     cfg = load_config(path)
@@ -18,3 +19,4 @@ def test_load_config_reads_the_window_and_the_data_dir(tmp_path):
     assert cfg.data_dir == Path("data")
     assert cfg.model == "minishlab/potion-retrieval-32M"
     assert cfg.revision == "6fc8051"
+    assert (cfg.repo, cfg.tag) == ("arebouillet/searchart", "snapshot-2026-12-12")

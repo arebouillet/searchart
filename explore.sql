@@ -1,11 +1,13 @@
 -- DuckDB views over the data, to explore it from the repo root.
 -- `make explore` runs this file, then opens DuckDB's web interface on data/explore.duckdb.
 
--- Pipeline layers, one Parquet file per 15-minute slot (after `make build`).
-CREATE OR REPLACE VIEW silver AS SELECT * FROM 'data/silver/*.parquet';
+-- Every view must find its files, or DuckDB stops: so no view on silver, which the snapshot does not
+-- hold. After `make build-from-gdelt`, read it with SELECT * FROM 'data/silver/*.parquet'.
+
+-- Gold, one Parquet file per 15-minute slot.
 CREATE OR REPLACE VIEW gold AS SELECT * FROM 'data/gold/*.parquet';
 
--- The search database, one SQLite file (after `make build`). Every table but the BM25 index
+-- The search database, one SQLite file. Every table but the full-text index
 -- docs_fts, an SQLite FTS5 table that DuckDB cannot read: query it with sqlite3 (see the README).
 CREATE OR REPLACE VIEW docs AS
     SELECT * REPLACE (published_at::TIMESTAMPTZ AS published_at, first_seen_at::TIMESTAMPTZ AS first_seen_at)

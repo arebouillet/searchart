@@ -59,9 +59,9 @@ One endpoint, `GET /search?q=<free text>`, returns the 5 most relevant articles 
 - **No LLM at query time.** The MVP has no LLM step at all. An offline one (a one-sentence topic per
   story) is left out; if added, it runs behind a cost cap, a content-addressed cache and a dry-run,
   and its prompt version goes into the snapshot.
-- **Local and embedded.** The snapshot ships as a GitHub Release asset under 2 GiB, with its
-  checksum. A reviewer goes from clone to a first `/search` call with a few `make` commands, or
-  rebuilds the snapshot from GDELT. `make explore` opens every table in DuckDB's web interface,
+- **Local and embedded.** The snapshot ships as GitHub Release assets under 2 GiB each, with their
+  checksums: the search database, and gold for exploring. A tester goes from clone to a first
+  `/search` call with a few `make` commands, or rebuilds the snapshot from GDELT. `make explore` opens every table in DuckDB's web interface,
   through the views of `explore.sql`.
 
 ## The four blocks
@@ -82,8 +82,8 @@ flowchart LR
 
 | Block | Does | Hands over |
 |---|---|---|
-| Sourcing | Download GDELT, keep the raw files, clean, join, group copies into stories, embed | One Parquet file per 15-minute batch, keyed by `url_norm`: schema in [Sourcing § 4](01-sourcing.md#4-what-storage-receives) |
-| Storage | Keep documents, the BM25 index and the vectors, batch by batch | The snapshot: one SQLite file plus its checksum |
+| Sourcing | Download GDELT, keep the raw files, clean, join, group copies into stories | One Parquet file per 15-minute batch, keyed by `url_norm`: schema in [Sourcing § 4](01-sourcing.md#4-what-storage-receives) |
+| Storage | Embed, then keep documents, the full-text index and the vectors, batch by batch | The snapshot: one SQLite file plus its checksum |
 | Retrieval | Turn a query into scored candidates | 100 to 200 candidates |
 | Ranking | Order the candidates, keep one per story and per site | 5 results |
 

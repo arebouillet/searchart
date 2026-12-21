@@ -11,8 +11,8 @@ writes it one 15-minute batch at a time; the API opens it read-only.
 
 ## Why
 
-- **One file, no server.** A reviewer downloads one asset (678 MiB compressed, 1.45 GiB on disk at
-  1M docs) and calls `/search`. Python's standard library reads it.
+- **One file, no server.** A tester downloads one asset (548 MiB compressed, 1.6 GiB on disk for
+  the week) and calls `/search`. Python's standard library reads it.
 - **SQLite covers the contract natively:** idempotent upsert on `url_norm`, BM25 with one weight
   per field (FTS5), filters, joins, and one transaction per batch.
 - **No ANN index at this size.** At 1M docs an exact scan in numpy takes 30 ms, with a recall of
@@ -71,11 +71,12 @@ article per story.
 
 ## Packaging
 
-- **Release assets:** `searchart.db.zst` (678 MiB at 1M) and `SHA256SUMS`.
-- **`make snapshot`:** makes the file self-contained, compresses it (zstd) and writes the
-  checksum.
-- **`make download`:** fetches the asset, checks the checksum, and decompresses it with Python's
-  standard library.
+- **Release assets:** `searchart.db.zst` (548 MiB for the week), `gold.tar.zst` (324 MiB: the gold
+  Parquet files and the dedup state) and `SHA256SUMS`.
+- **`make snapshot`:** merges the full-text index segments, copies the file without free pages
+  (`VACUUM INTO`), compresses both assets with zstd level 9 and writes the checksums (25 s).
+- **`make build-from-snapshot`:** fetches the assets through the GitHub API, checks the checksums,
+  then unpacks them with Python's standard library. A file that fails its checksum is deleted.
 - **At API start:** the API refuses to run if `snapshot_meta` names another embedding model than
   its own, then loads the vectors into RAM (0.6 s and 390 MiB for the week).
 
