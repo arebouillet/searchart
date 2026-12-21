@@ -75,8 +75,8 @@ article per story.
   Parquet files and the dedup state) and `SHA256SUMS`.
 - **`make snapshot`:** merges the full-text index segments, copies the file without free pages
   (`VACUUM INTO`), compresses both assets with zstd level 9 and writes the checksums (25 s).
-- **`make setup`:** fetches the assets through the GitHub API, checks the checksums, then unpacks
-  them with Python's standard library. A file that fails its checksum is deleted.
+- **`make build-from-snapshot`:** fetches the assets through the GitHub API, checks the checksums,
+  then unpacks them with Python's standard library. A file that fails its checksum is deleted.
 - **At API start:** the API refuses to run if `snapshot_meta` names another embedding model than
   its own, then loads the vectors into RAM (0.6 s and 390 MiB for the week).
 

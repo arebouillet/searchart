@@ -1,7 +1,7 @@
 """The published snapshot: the search database and gold, compressed, with their checksums.
 
 `searchart snapshot` writes them into data_dir/snapshot/ for a GitHub Release. `searchart download`
-(run by `make setup`) fetches them from the Release, checks them and unpacks them into data_dir.
+(run by `make build-from-snapshot`) fetches them from the Release, checks them and unpacks them into data_dir.
 """
 
 import hashlib
@@ -64,7 +64,7 @@ def download_snapshot(repo: str, tag: str, data_dir: Path, open_url: OpenUrl) ->
         part = data_dir / f"{name}.part"
         if _download(open_url, assets[name], part) != sums[name]:
             part.unlink()
-            raise SystemExit(f"{name}: the checksum does not match {SUMS}; run `make setup` again")
+            raise SystemExit(f"{name}: the checksum does not match {SUMS}; run `make build-from-snapshot` again")
         _unpack(part, data_dir) if name == GOLD else _decompress(part, data_dir / "searchart.db")
         part.unlink()
         log.info("%s: checksum OK, unpacked", name)

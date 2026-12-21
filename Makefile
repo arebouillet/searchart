@@ -1,12 +1,19 @@
 .DEFAULT_GOAL := help
-.PHONY: help setup explore test build snapshot install
+.PHONY: help build-from-snapshot build-from-gdelt explore test snapshot install
 
 help:  ## Show the commands
 	@echo "searchart: a news search engine over one week of GDELT. Commands:"
-	@grep -E '^[a-z]+:.*## ' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*## "} {printf "  make %-9s %s\n", $$1, $$2}'
+	@grep -E '^[a-z-]+:.*## ' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*## "} {printf "  make %-20s %s\n", $$1, $$2}'
 
-setup: install  ## Start here: install, then download the week already built (searchart.db and gold, 0.8 GB)
+build-from-snapshot: install  ## Quick, to test the engine: download the week already built (0.9 GB, 1 min)
+	rm -rf data/gold data/searchart.db
 	uv run searchart download
+
+build-from-gdelt: install  ## Slow, to see the pipeline run: rebuild from GDELT the dates in searchart.toml (3.3 GB, 8 min a week)
+	rm -rf data/silver data/gold data/searchart.db
+	uv run searchart fetch
+	uv run searchart process
+	uv run searchart load
 
 explore:  ## Open the data in DuckDB's web interface (needs the duckdb CLI)
 	duckdb -init explore.sql -ui data/explore.duckdb
@@ -14,12 +21,7 @@ explore:  ## Open the data in DuckDB's web interface (needs the duckdb CLI)
 test:  ## Run the tests
 	uv run pytest -q
 
-build: install  ## Rebuild the data from GDELT instead of downloading it: 3.3 GB and 8 min a week
-	uv run searchart fetch
-	uv run searchart process
-	uv run searchart load
-
-snapshot:  ## Maintainers: compress searchart.db and gold into data/snapshot/ for a GitHub Release
+snapshot:  ## Maintainers: compress searchart.db and gold into data/snapshot/ for a new GitHub Release
 	uv run searchart snapshot
 
 install:

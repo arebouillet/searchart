@@ -1,8 +1,8 @@
 -- DuckDB views over the data, to explore it from the repo root.
 -- `make explore` runs this file, then opens DuckDB's web interface on data/explore.duckdb.
 
--- Every view must find its files, or DuckDB stops: so no view on silver, which `make setup` does not
--- download. After `make build`, read it with SELECT * FROM 'data/silver/*.parquet'.
+-- Every view must find its files, or DuckDB stops: so no view on silver, which the snapshot does not
+-- hold. After `make build-from-gdelt`, read it with SELECT * FROM 'data/silver/*.parquet'.
 
 -- Gold, one Parquet file per 15-minute slot.
 CREATE OR REPLACE VIEW gold AS SELECT * FROM 'data/gold/*.parquet';

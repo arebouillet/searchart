@@ -11,7 +11,7 @@ data = "data"
 model = "minishlab/potion-retrieval-32M"
 revision = "6fc8051fab2a1e0ee76689cf08c853792ac285e7"
 
-# The week already built, published as a GitHub Release: `make setup` downloads it.
+# The week already built, published as a GitHub Release: `make build-from-snapshot` downloads it.
 [snapshot]
 repo = "arebouillet/searchart"
 tag = "snapshot-2026-12-12"

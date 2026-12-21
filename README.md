@@ -4,27 +4,35 @@ A news search engine over one week of English news from GDELT, 2026-12-12 to 202
 `GET /search?q=` returns the 5 most relevant articles. The design is in [docs/design](docs/design/README.md).
 
 > [!IMPORTANT]
-> **To test the engine, you do not need to run the ingestion.** The week is already downloaded
-> from GDELT, processed and published as a GitHub Release. `make setup` downloads it (0.9 GB) and
-> checks it: the data is ready to explore and search.
->
-> To see the pipeline run, you can still rebuild it, for instance on other dates: see
-> [Rebuild from GDELT](#rebuild-from-gdelt).
+> **To test the engine, you do not need to run the ingestion.** It was already run on the week, and
+> the result is published as a GitHub Release: `make build-from-snapshot` downloads it (0.9 GB,
+> about 1 minute). `make build-from-gdelt` reruns the whole pipeline instead, to see it work or to
+> build other dates.
+
+## Two ways to get the data
+
+| | `make build-from-snapshot` | `make build-from-gdelt` |
+|---|---|---|
+| For | testing the engine: **start here** | seeing the pipeline run, or other dates |
+| What it does | downloads the week already built, checks it against `SHA256SUMS`, unpacks it | downloads the raw GDELT files, then runs the whole pipeline: silver, gold, `searchart.db` |
+| Dates | 2026-12-12 to 2026-12-18 | the `[window]` in `searchart.toml` |
+| Cost | 0.9 GB, about 1 minute | 3.3 GB and about 8 minutes a week |
+
+Both write the same thing into `data/`: `searchart.db`, the search database (1.6 GB), and `gold/`,
+the processed articles. Each one first deletes what the other wrote, so you can switch from one to
+the other.
 
 ## Setup
 
-Requires [uv](https://docs.astral.sh/uv/) and Python 3.14.
+Requires [uv](https://docs.astral.sh/uv/) and Python 3.14; `make explore` also needs the
+[DuckDB](https://duckdb.org/) CLI (`brew install duckdb`).
 
 ```sh
-make           # lists the commands
-make setup     # dependencies, then the week already built: searchart.db and gold
-make explore   # browse the data in DuckDB
-make test      # tests
+make                       # lists the commands
+make build-from-snapshot   # dependencies, then the week already built
+make explore               # browse the data in DuckDB
+make test                  # tests
 ```
-
-`make setup` downloads two files from the Release, checks them against `SHA256SUMS`, then unpacks
-them into `data/`: `searchart.db`, the search database (1.6 GB), and `gold/`, the processed
-articles. A second run downloads nothing.
 
 ## Rebuild from GDELT
 
@@ -32,28 +40,24 @@ articles. A second run downloads nothing.
 > Not needed to test the engine. One week means 3.3 GB downloaded from GDELT and about 8 minutes.
 
 1. Set the dates in `searchart.toml` (`[window]`, UTC, in slots of 15 minutes).
-2. Delete what the Release gave, then rebuild:
+2. Run `make build-from-gdelt`.
 
-   ```sh
-   rm -rf data/gold data/searchart.db && make build
-   ```
-
-`make build` runs `searchart fetch` (GDELT files into `data/bronze/`), `searchart process` (silver,
-then gold) and `searchart load` (`data/searchart.db`); each can also run on its own with
-`uv run searchart <step>`. It skips what is already done, so a second run takes a few seconds.
-The same `rm -rf` is needed after a change to the processing code; after a change of embedding
-model (also in `searchart.toml`), only `data/searchart.db` needs to go.
+It runs three steps, each of which can also run on its own with `uv run searchart <step>`:
+`fetch` (the GDELT files into `data/bronze/`), `process` (silver, then gold) and `load`
+(`data/searchart.db`). The steps skip what is already done. `data/bronze/` is kept between
+rebuilds: GDELT files never change, so a rebuild downloads only the dates it lacks.
 
 > [!NOTE]
-> **Not how a production pipeline would run.** Building one week once on a laptop and shipping it as
-> a file is a choice made to make the engine easy to test. In production, ingestion would run every 15 minutes
-> as a scheduled job (one task per slot, the code already works slot by slot), the raw files would
-> live in object storage, the search index would be a served database fed batch by batch while the
-> API runs, and the history would go back months, with freshness weighed at query time.
+> **Not how a production pipeline would run.** Building one week once on a laptop and shipping it
+> as a file is a choice made to make the engine easy to test. In production, ingestion would run
+> every 15 minutes as a scheduled job (one task per slot: the code already works slot by slot), the
+> raw files would live in object storage, the search index would be a served database fed batch by
+> batch while the API runs, and the history would go back months, with freshness weighed at query
+> time.
 
 ## Explore the data
 
-With the [DuckDB](https://duckdb.org/) CLI (`brew install duckdb`), from the repo root:
+With the DuckDB CLI, from the repo root:
 
 ```sh
 make explore                                  # web interface in the browser
@@ -70,8 +74,9 @@ SELECT title, outlet_name, cluster_size FROM gold ORDER BY cluster_size DESC LIM
 
 ### gold
 
-One Parquet file per 15-minute slot, in `data/gold/`. After `make build`, silver has the same
-columns but the last two, in `data/silver/`: read it with `SELECT * FROM 'data/silver/*.parquet'`.
+One Parquet file per 15-minute slot, in `data/gold/`. After `make build-from-gdelt`, silver has
+the same columns but the last two, in `data/silver/`: read it with
+`SELECT * FROM 'data/silver/*.parquet'`.
 
 | Column | Type | Content |
 |---|---|---|
@@ -120,8 +125,9 @@ numbers are stored as integers from -127 to 127, to take 4 times less room: an i
 
 ## Publish a new snapshot (maintainers)
 
-After a rebuild, `make snapshot` writes `searchart.db.zst`, `gold.tar.zst` and `SHA256SUMS` into
-`data/snapshot/`. Publish them as a new Release, then point `tag` in `searchart.toml` at it:
+After `make build-from-gdelt`, `make snapshot` writes `searchart.db.zst`, `gold.tar.zst` and
+`SHA256SUMS` into `data/snapshot/`. Publish them as a new Release, then point `tag` in
+`searchart.toml` at it:
 
 ```sh
 gh release create <tag> data/snapshot/*

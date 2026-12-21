@@ -13,12 +13,24 @@ The online part (`/search`) stays simple, and its quality is measured.
   prompt version of any LLM enrichment. The API refuses to start when its query embedding model
   differs from the snapshot's.
 
+## Two ways to get the data
+
+- **`make build-from-snapshot`** (1 minute): downloads the week already built, published as a
+  GitHub Release, and unpacks it into `data/`. This is the way to test the engine: the ingestion
+  was already run, nobody needs to run it again.
+- **`make build-from-gdelt`** (about 8 minutes a week): downloads the raw GDELT files and runs the
+  whole pipeline (fetch, process, load) on the dates of `searchart.toml`. Only to see the pipeline
+  run, or to build other dates.
+- Each one first deletes what the other wrote in `data/`. Both must keep working.
+- When someone asks to set up, run or test the project, use `make build-from-snapshot`. Use
+  `make build-from-gdelt` only when they ask to rebuild from GDELT or to change the dates.
+- Shipping a prebuilt week is a choice made to ease testing, not how a production pipeline would
+  run; the README says what production would change.
+
 ## Setup
 
-- Every step runs through the Makefile.
+- Every step runs through the Makefile; `make` alone lists the commands.
 - The README takes a tester from clone to a first `/search` call in a handful of commands.
-- Two paths must work: download the published snapshot (fast), or rebuild it from the source with
-  the pipeline (slow).
 
 ## Scope
 
