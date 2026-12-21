@@ -13,6 +13,8 @@ class Config:
     data_dir: Path
     model: str  # embedding model on the Hugging Face Hub
     revision: str  # its commit, so that the API embeds queries with the same model
+    repo: str  # the GitHub repo whose Release holds the snapshot
+    tag: str  # the Release
 
 
 def load_config(path: Path = Path("searchart.toml")) -> Config:
@@ -23,4 +25,6 @@ def load_config(path: Path = Path("searchart.toml")) -> Config:
         data_dir=Path(raw["paths"]["data"]),
         model=raw["embedding"]["model"],
         revision=raw["embedding"]["revision"],
+        repo=raw["snapshot"]["repo"],
+        tag=raw["snapshot"]["tag"],
     )

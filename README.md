@@ -3,26 +3,53 @@
 A news search engine over one week of English news from GDELT, 2026-12-12 to 2026-12-18 UTC.
 `GET /search?q=` returns the 5 most relevant articles. The design is in [docs/design](docs/design/README.md).
 
+> [!IMPORTANT]
+> **Reviewers: you do not need to run the ingestion.** The week is already downloaded from GDELT,
+> processed and published as a GitHub Release. `make setup` downloads it (0.9 GB) and checks it:
+> the data is ready to explore and search.
+>
+> To see the pipeline run, you can still rebuild it, for instance on other dates: see
+> [Rebuild from GDELT](#rebuild-from-gdelt).
+
 ## Setup
 
 Requires [uv](https://docs.astral.sh/uv/) and Python 3.14.
 
 ```sh
 make           # lists the commands
-make install   # dependencies
-make build     # download the week from GDELT (3.3 GB, 4 min), build silver and gold (2 min), then searchart.db (2 min)
+make setup     # dependencies, then the week already built: searchart.db and gold
+make explore   # browse the data in DuckDB
 make test      # tests
 ```
 
-`make build` runs `searchart fetch`, `searchart process`, then `searchart load`; each can also run
-on its own with `uv run searchart <step>`.
+`make setup` downloads two files from the Release, checks them against `SHA256SUMS`, then unpacks
+them into `data/`: `searchart.db`, the search database (1.6 GB), and `gold/`, the processed
+articles. A second run downloads nothing.
 
-The week and the embedding model are set in `searchart.toml`.
+## Rebuild from GDELT
 
-`make build` skips what is already done, so a second run takes a few seconds. It does not notice a
-change to the processing code, nor a period that starts earlier: in both cases, rebuild from bronze
-with `rm -rf data/gold data/searchart.db && make build`. After a change of embedding model, only
-`data/searchart.db` needs to go.
+> [!WARNING]
+> Not needed for the review. One week means 3.3 GB downloaded from GDELT and about 8 minutes.
+
+1. Set the dates in `searchart.toml` (`[window]`, UTC, in slots of 15 minutes).
+2. Delete what the Release gave, then rebuild:
+
+   ```sh
+   rm -rf data/gold data/searchart.db && make build
+   ```
+
+`make build` runs `searchart fetch` (GDELT files into `data/bronze/`), `searchart process` (silver,
+then gold) and `searchart load` (`data/searchart.db`); each can also run on its own with
+`uv run searchart <step>`. It skips what is already done, so a second run takes a few seconds.
+The same `rm -rf` is needed after a change to the processing code; after a change of embedding
+model (also in `searchart.toml`), only `data/searchart.db` needs to go.
+
+> [!NOTE]
+> **Not how a production pipeline would run.** Building one week once on a laptop and shipping it as
+> a file is a choice made to ease the review. In production, ingestion would run every 15 minutes
+> as a scheduled job (one task per slot, the code already works slot by slot), the raw files would
+> live in object storage, the search index would be a served database fed batch by batch while the
+> API runs, and the history would go back months, with freshness weighed at query time.
 
 ## Explore the data
 
@@ -36,14 +63,15 @@ duckdb -init explore.sql data/explore.duckdb  # or a SQL shell
 Both run `explore.sql` first, so the views are always up to date.
 
 ```sql
-SHOW TABLES;                      -- silver and gold, then the tables of searchart.db
+SHOW TABLES;                      -- gold, then the tables of searchart.db
 DESCRIBE gold;                    -- the schema below
 SELECT title, outlet_name, cluster_size FROM gold ORDER BY cluster_size DESC LIMIT 5;
 ```
 
-### silver and gold
+### gold
 
-One Parquet file per 15-minute slot, in `data/silver/` and `data/gold/`.
+One Parquet file per 15-minute slot, in `data/gold/`. After `make build`, silver has the same
+columns but the last two, in `data/silver/`: read it with `SELECT * FROM 'data/silver/*.parquet'`.
 
 | Column | Type | Content |
 |---|---|---|
@@ -89,6 +117,15 @@ sqlite3 data/searchart.db "SELECT title FROM docs_fts WHERE docs_fts MATCH 'jens
 title and description. Two articles on the same topic have close vectors, even in other words. The
 numbers are stored as integers from -127 to 127, to take 4 times less room: an integer divided by
 `int8_scale` gives the original number back, within 0.002.
+
+## Publish a new snapshot (maintainers)
+
+After a rebuild, `make snapshot` writes `searchart.db.zst`, `gold.tar.zst` and `SHA256SUMS` into
+`data/snapshot/`. Publish them as a new Release, then point `tag` in `searchart.toml` at it:
+
+```sh
+gh release create <tag> data/snapshot/*
+```
 
 ## Data
 

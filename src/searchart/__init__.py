@@ -3,6 +3,7 @@
 import argparse
 import json
 import logging
+import sqlite3
 import sys
 from datetime import UTC, datetime
 from pathlib import Path
@@ -12,6 +13,7 @@ from searchart.embed import load_embedder
 from searchart.fetch import fetch_window, http_get
 from searchart.load import load_window
 from searchart.process import process_window
+from searchart.snapshot import download_snapshot, github_open, github_token, make_snapshot
 
 
 def main() -> None:
@@ -22,6 +24,8 @@ def main() -> None:
     fetch.add_argument("--workers", type=int, default=8)
     sub.add_parser("process", help="bronze → silver → gold, slot by slot in time order")
     sub.add_parser("load", help="gold → searchart.db: documents, full-text index and embeddings")
+    sub.add_parser("snapshot", help="compress searchart.db and gold into data/snapshot/ for a GitHub Release")
+    sub.add_parser("download", help="download searchart.db and gold from the GitHub Release")
     args = parser.parse_args()
 
     _setup_logging()
@@ -32,10 +36,14 @@ def main() -> None:
         _process(cfg.start, cfg.end, cfg.data_dir)
     if args.command == "load":
         _load(cfg)
+    if args.command == "snapshot":
+        _snapshot(cfg)
+    if args.command == "download":
+        _download(cfg)
 
 
 class _StepFormatter(logging.Formatter):
-    """Prefixes each line with its step: [download], [process], [dedup], [embed] or [load]."""
+    """Prefixes each line with its step: [download], [process], [dedup], [embed], [load] or [snapshot]."""
 
     def format(self, record: logging.LogRecord) -> str:
         record.step = record.name.removeprefix("searchart.")
@@ -93,6 +101,28 @@ def _load(cfg: Config) -> None:
     log.info("%d slots in %.1f s: %d documents loaded, searchart.db is %.2f GiB. Report: %s",
              report["slots"] - report["skipped"] - len(report["missing"]), report["seconds"], report["documents"],
              report["db_bytes"] / 2**30, path)
+
+
+def _snapshot(cfg: Config) -> None:
+    sizes = make_snapshot(cfg.data_dir)
+    log = logging.getLogger("searchart.snapshot")
+    for name, size in sizes.items():
+        log.info("%s: %.0f MiB", name, size / 2**20)
+    log.info("written to %s/. Publish them with: gh release create %s %s/snapshot/*", cfg.data_dir / "snapshot",
+             cfg.tag, cfg.data_dir)
+
+
+def _download(cfg: Config) -> None:
+    log = logging.getLogger("searchart.snapshot")
+    report = download_snapshot(cfg.repo, cfg.tag, cfg.data_dir, github_open(github_token()))
+    if not report["downloaded"]:
+        log.info("nothing to do: %s/searchart.db and %s/gold are already there", cfg.data_dir, cfg.data_dir)
+    con = sqlite3.connect(f"file:{cfg.data_dir / 'searchart.db'}?mode=ro", uri=True)
+    meta = dict(con.execute("SELECT key, value FROM snapshot_meta"))
+    docs = con.execute("SELECT count(*) FROM docs").fetchone()[0]
+    con.close()
+    log.info("searchart.db: %d documents from %s to %s, embedded with %s", docs, meta["window_start"],
+             meta["window_end"], meta["embedding_model"])
 
 
 def _write_report(data_dir: Path, name: str, began: datetime, report: dict) -> Path:
