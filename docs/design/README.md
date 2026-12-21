@@ -108,3 +108,8 @@ To close while building the V0, each with a measurement where it applies:
 
 - **Live ingestion:** run `ingest_slot` from a 15-minute DAG, retrying a missing GKG file for up to
   an hour.
+- **Same story, other headline:** group near-duplicate titles and descriptions too, confirmed by
+  shared GKG names. The V0 groups identical cleaned titles only.
+- **Site boilerplate:** empty the descriptions that a site repeats on many pages.
+- **Networks of sites:** count a story's size by parent site (`iheart.com`, not each station's
+  subdomain), so that one radio network's 600 copies do not inflate the story-size boost.

@@ -79,8 +79,8 @@ with another one. The rules:
   of the story's first copy. Titles under 25 characters are never grouped.
 - **A story's `cluster_id`** is the `url_norm` of its first copy; `cluster_size` counts the copies
   seen so far.
-- **Gold keeps the stories of the last 72 h** in a state file, so gold runs batch by batch in time
-  order. Bronze and silver have no state and can run in any order.
+- **Gold keeps the stories of the last 72 h** in a state file (`data/gold/state.db`, SQLite), so gold
+  runs batch by batch in time order. Bronze and silver have no state and can run in any order.
 - **A URL seen again** in a later batch is ignored: the first version wins.
 
 **Any period can be replayed (backfill).** GDELT keeps all its files: the GKG since 2015, the

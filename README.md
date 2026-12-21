@@ -10,7 +10,8 @@ Requires [uv](https://docs.astral.sh/uv/) and Python 3.14.
 ```sh
 make install   # dependencies
 make test      # tests
-make fetch     # download the week's GDELT files into data/bronze (about 4 GB)
+make fetch     # download the week's GDELT files into data/bronze (about 3.3 GB, 4 min)
+make process   # clean, join and group copies: data/silver, then data/gold
 ```
 
 The week is set in `searchart.toml`; change it to rebuild another period.
