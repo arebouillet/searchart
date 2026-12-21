@@ -1,4 +1,4 @@
-.PHONY: install test fetch process explore
+.PHONY: install test fetch process explore ui
 
 install:  ## Install the dependencies
 	uv sync
@@ -14,3 +14,6 @@ process:  ## bronze → silver → gold, slot by slot in time order
 
 explore:  ## Build data/explore.duckdb, DuckDB views over the data (needs the duckdb CLI)
 	duckdb data/explore.duckdb < explore.sql
+
+ui:  ## Refresh the views and open the DuckDB web interface on data/explore.duckdb
+	duckdb -init explore.sql -ui data/explore.duckdb

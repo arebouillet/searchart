@@ -22,8 +22,8 @@ With the [DuckDB](https://duckdb.org/) CLI (`brew install duckdb`), from the rep
 
 ```sh
 make explore                      # builds data/explore.duckdb: one view per data layer
-duckdb data/explore.duckdb        # SQL shell
-duckdb -ui data/explore.duckdb    # web interface in the browser
+make ui                           # refreshes the views and opens the web interface
+duckdb data/explore.duckdb        # or a SQL shell
 ```
 
 ```sql
