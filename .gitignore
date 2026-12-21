@@ -11,3 +11,12 @@ wheels/
 
 # Exercise statement (kept local)
 ENONCE.md
+
+# Local data (published as a GitHub Release asset, never committed)
+data/
+
+# macOS
+.DS_Store
+
+# Personal notes (kept local)
+ideas.txt
