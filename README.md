@@ -22,7 +22,7 @@ With the [DuckDB](https://duckdb.org/) CLI (`brew install duckdb`), from the rep
 
 ```sh
 make explore                      # builds data/explore.duckdb: one view per data layer
-make ui                           # refreshes the views and opens the web interface
+make explore-data-ui              # refreshes the views and opens the DuckDB web interface
 duckdb data/explore.duckdb        # or a SQL shell
 ```
 
