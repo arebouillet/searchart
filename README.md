@@ -1,7 +1,7 @@
 # searchart
 
 A news search engine over one week of English news from GDELT, 2026-12-12 to 2026-12-18 UTC.
-`GET /search?q=` returns the 5 most relevant articles. The design is in [docs/design](docs/design/README.md).
+`GET /search?q=` returns the 5 most relevant articles (`&limit=` for more). The design is in [docs/design](docs/design/README.md).
 
 > [!IMPORTANT]
 > **To test the engine, you do not need to run the ingestion.** It was already run on the week, and
@@ -58,9 +58,9 @@ curl 'http://127.0.0.1:8000/search?q=netflix+world+cup'
 }
 ```
 
-At most 5 results, one per story and one per site; `source` is the outlet's name, else the site.
-An empty `q` gets a 422. The OpenAPI page is on `/docs`. Without the API, from the terminal:
-`uv run searchart search "netflix world cup"`.
+At most 5 results, or `limit` of them (1 to 50, `?q=...&limit=10`), one per story and one per
+site; `source` is the outlet's name, else the site. An empty `q` or a `limit` out of range gets a 422. The OpenAPI page is on `/docs`. Without the API, from the terminal:
+`uv run searchart search "netflix world cup"` (`--limit 10` for more).
 
 How a search works: the query goes to the full-text index (any of its words, BM25 ranking) and to
 the vectors (closeness of meaning); the two lists are merged, then fresher articles and bigger

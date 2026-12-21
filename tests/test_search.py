@@ -124,3 +124,21 @@ def test_the_api_answers_a_search_and_rejects_an_empty_query(tmp_path):
     assert [r["url"] for r in ok.json()["results"]] == ["https://www.cnbc.com/a"]
     assert client.get("/search", params={"q": "   "}).status_code == 422
     assert client.get("/search").status_code == 422
+
+
+def test_the_number_of_results_can_be_raised_or_lowered(tmp_path):
+    rows = [gold_row(f"site{i}.com/a", f"Floods hit Valencia, report {i}") for i in range(8)]
+    e = engine(tmp_path, rows, {"Floods": B, "floods": B})
+
+    assert len(e.search("floods valencia", limit=7)) == 7
+    assert len(e.search("floods valencia", limit=2)) == 2
+
+
+def test_the_api_takes_a_limit_from_1_to_50(tmp_path):
+    rows = [gold_row(f"site{i}.com/a", f"Floods hit Valencia, report {i}") for i in range(8)]
+    client = TestClient(create_app(engine(tmp_path, rows, {"Floods": B, "floods": B})))
+
+    assert len(client.get("/search", params={"q": "floods valencia"}).json()["results"]) == 5
+    assert len(client.get("/search", params={"q": "floods valencia", "limit": 7}).json()["results"]) == 7
+    assert client.get("/search", params={"q": "floods valencia", "limit": 0}).status_code == 422
+    assert client.get("/search", params={"q": "floods valencia", "limit": 51}).status_code == 422

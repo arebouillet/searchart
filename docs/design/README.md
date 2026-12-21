@@ -35,7 +35,8 @@ building the V0.
 
 ## What the engine does
 
-One endpoint, `GET /search?q=<free text>`, returns the 5 most relevant articles of the snapshot.
+One endpoint, `GET /search?q=<free text>`, returns the 5 most relevant articles of the snapshot;
+`&limit=` asks for 1 to 50.
 
 ```json
 {

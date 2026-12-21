@@ -77,12 +77,13 @@ class Engine:
         self.vectors /= np.maximum(np.linalg.norm(self.vectors, axis=1, keepdims=True), 1e-12)
         self.ids = np.array(ids)
 
-    def search(self, q: str) -> list[dict]:
+    def search(self, q: str, limit: int | None = None) -> list[dict]:
+        """The best articles for q: settings.results of them, or limit."""
         rrf: dict[int, float] = {}
         for ranked in (self._bm25(q), self._knn(q)):
             for rank, doc_id in enumerate(ranked, start=1):
                 rrf[doc_id] = rrf.get(doc_id, 0.0) + 1 / (self.settings.rrf_k + rank)
-        return self._rank(rrf)
+        return self._rank(rrf, limit or self.settings.results)
 
     def _bm25(self, q: str) -> list[int]:
         match = fts_query(q)
@@ -103,7 +104,7 @@ class Engine:
         top = top[np.argsort(-similarity[top])]
         return [int(self.ids[i]) for i in top if similarity[i] >= self.settings.min_similarity]
 
-    def _rank(self, rrf: dict[int, float]) -> list[dict]:
+    def _rank(self, rrf: dict[int, float], limit: int) -> list[dict]:
         if not rrf:
             return []
         s, marks = self.settings, ",".join("?" * len(rrf))
@@ -123,7 +124,7 @@ class Engine:
             stories.add(cluster_id)
             sites.add(domain)
             results.append({"title": title, "url": url, "source": outlet or domain, "published_at": published_at})
-            if len(results) == s.results:
+            if len(results) == limit:
                 break
         return results
 

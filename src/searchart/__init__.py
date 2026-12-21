@@ -30,8 +30,9 @@ def main() -> None:
     serve = sub.add_parser("serve", help="start the search API: GET /search?q=")
     serve.add_argument("--host", default="127.0.0.1")
     serve.add_argument("--port", type=int, default=8000)
-    search = sub.add_parser("search", help="print the 5 results of a query")
+    search = sub.add_parser("search", help="print the results of a query")
     search.add_argument("query")
+    search.add_argument("--limit", type=int, default=5, help="number of results (default 5)")
     args = parser.parse_args()
 
     _setup_logging()
@@ -49,7 +50,7 @@ def main() -> None:
     if args.command == "serve":
         _serve(cfg, args.host, args.port)
     if args.command == "search":
-        _search(cfg, args.query)
+        _search(cfg, args.query, args.limit)
 
 
 class _StepFormatter(logging.Formatter):
@@ -158,10 +159,10 @@ def _serve(cfg: Config, host: str, port: int) -> None:
     uvicorn.run(app, host=host, port=port)
 
 
-def _search(cfg: Config, query: str) -> None:
+def _search(cfg: Config, query: str, limit: int) -> None:
     engine = _engine(cfg)
     began = time.monotonic()
-    results = engine.search(query)
+    results = engine.search(query, limit)
     print(f"\n{len(results)} results for {query!r} in {1000 * (time.monotonic() - began):.0f} ms\n")
     for i, r in enumerate(results, start=1):
         print(f"{i}. {r['title']}\n   {r['source']}, {r['published_at']}\n   {r['url']}\n")
