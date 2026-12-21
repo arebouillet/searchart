@@ -5,9 +5,9 @@ A news search engine over one week of English news from GDELT, 2026-12-12 to 202
 
 > [!IMPORTANT]
 > **To test the engine, you do not need to run the ingestion.** It was already run on the week, and
-> the result is published as a GitHub Release: `make build-from-snapshot` downloads it (0.9 GB,
-> about 1 minute). `make build-from-gdelt` reruns the whole pipeline instead, to see it work or to
-> build other dates.
+> the result is published as a GitHub Release: `make build-from-snapshot` downloads it (0.9 GB).
+> `make build-from-gdelt` reruns the whole pipeline instead, to see it work or to build other
+> dates.
 
 ## Two ways to get the data
 
@@ -16,7 +16,7 @@ A news search engine over one week of English news from GDELT, 2026-12-12 to 202
 | For | testing the engine: **start here** | seeing the pipeline run, or other dates |
 | What it does | downloads the week already built, checks it against `SHA256SUMS`, unpacks it | downloads the raw GDELT files, then runs the whole pipeline: silver, gold, `searchart.db` |
 | Dates | 2026-12-12 to 2026-12-18 | the `[window]` in `searchart.toml` |
-| Cost | 0.9 GB, about 1 minute | 3.3 GB and about 8 minutes a week |
+| Cost | 0.9 GB to download | 3.3 GB a week to download, then about 4 minutes of processing |
 
 Both write the same thing into `data/`: `searchart.db`, the search database (1.6 GB), and `gold/`,
 the processed articles. Each one first deletes what the other wrote, so you can switch from one to
@@ -37,7 +37,8 @@ make test                  # tests
 ## Rebuild from GDELT
 
 > [!WARNING]
-> Not needed to test the engine. One week means 3.3 GB downloaded from GDELT and about 8 minutes.
+> Not needed to test the engine. One week means 3.3 GB downloaded from GDELT, then about 4 minutes
+> of processing.
 
 1. Set the dates in `searchart.toml` (`[window]`, UTC, in slots of 15 minutes).
 2. Run `make build-from-gdelt`.

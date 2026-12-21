@@ -5,11 +5,11 @@ help:  ## Show the commands
 	@echo "searchart: a news search engine over one week of GDELT. Commands:"
 	@grep -E '^[a-z-]+:.*## ' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*## "} {printf "  make %-20s %s\n", $$1, $$2}'
 
-build-from-snapshot: install  ## Quick, to test the engine: download the week already built (0.9 GB, 1 min)
+build-from-snapshot: install  ## Quick, to test the engine: download the week already built (0.9 GB)
 	rm -rf data/gold data/searchart.db
 	uv run searchart download
 
-build-from-gdelt: install  ## Slow, to see the pipeline run: rebuild from GDELT the dates in searchart.toml (3.3 GB, 8 min a week)
+build-from-gdelt: install  ## Slow, to see the pipeline run: rebuild from GDELT the dates in searchart.toml (3.3 GB a week)
 	rm -rf data/silver data/gold data/searchart.db
 	uv run searchart fetch
 	uv run searchart process
