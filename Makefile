@@ -11,9 +11,10 @@ install:  ## Install the dependencies (needs uv)
 test:  ## Run the tests
 	uv run pytest -q
 
-build:  ## Rebuild the data from GDELT: download the week (3.3 GB), then silver and gold
+build:  ## Rebuild the data from GDELT: download the week (3.3 GB), silver, gold, then searchart.db
 	uv run searchart fetch
 	uv run searchart process
+	uv run searchart load
 
 explore:  ## Open the data in DuckDB's web interface (needs the duckdb CLI)
 	duckdb -init explore.sql -ui data/explore.duckdb

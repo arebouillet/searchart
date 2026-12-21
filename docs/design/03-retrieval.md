@@ -9,7 +9,7 @@ over the snapshot and merges them into one list. No LLM runs at query time.
 |---|---|---|
 | Finds | exact words, names, rare terms | the same topic in other words, vague questions |
 | Over | title, description and GKG names, one weight per field | an embedding (a vector of the meaning) of title + description, one per article |
-| Engine | SQLite FTS5 ([Storage](02-storage.md)) | exact scan in numpy ([Storage](02-storage.md)) |
+| Engine | SQLite FTS5 finds the articles with the words, BM25 ranks them ([Storage](02-storage.md)) | exact scan in numpy ([Storage](02-storage.md)) |
 | Returns | top 100 to 200 | top 100 to 200 |
 
 **Why both.** The dataset comparison ([Sourcing § 1](01-sourcing.md#1-two-datasets-compared-gdelt-chosen))
@@ -29,13 +29,18 @@ measured later on the evaluation set if RRF falls short.
 - Small and local: the same model embeds the documents offline and the query at search time.
 - Chosen by measuring 2 or 3 small models on the evaluation set: quality, and time to embed a
   week (about 1M texts) on a laptop.
-- About 384 dimensions, stored as int8, so the snapshot stays under 2 GiB (Storage).
+- Stored as int8, so the snapshot stays under 2 GiB (Storage). The current model,
+  `potion-retrieval-32M`, gives 512 dimensions: the week fits in 1.66 GiB.
 - The snapshot records the model and its version; the API refuses to start with another one.
 
 ## 4. The query
 
 The query goes as typed to both searches: its words, without stopwords, to BM25; the whole text to
 the embedding model. No spelling correction or query rewriting in the MVP.
+
+FTS5 joins the words of a query with AND by default: *"Japanese monetary tightening"* matches no
+article, none has all three words. Retrieval joins them with OR, so that BM25 ranks first the
+articles with the most, and the rarest, of the words.
 
 ## 5. Evaluation
 

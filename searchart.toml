@@ -5,3 +5,8 @@ end = 2026-12-19T00:00:00Z
 
 [paths]
 data = "data"
+
+# Embeds title + description of each article, offline and at query time.
+[embedding]
+model = "minishlab/potion-retrieval-32M"
+revision = "6fc8051fab2a1e0ee76689cf08c853792ac285e7"
