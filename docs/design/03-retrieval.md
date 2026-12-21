@@ -46,18 +46,3 @@ the embedding model. No spelling correction or query rewriting in the MVP.
 - **The comparison:** BM25 alone, vectors alone, and the hybrid. Scores are reported by kind of
   query (topic, person, vague), never as one number only.
 - **It tunes:** the BM25 field weights and the choice of embedding model.
-
-## Decisions
-
-Statuses are defined in the [README](README.md).
-
-| # | Decision | Status |
-|---|---|---|
-| RE1 | No LLM at query time | Decided |
-| RE2 | Hybrid: BM25 on title, description and names, plus vectors on title + description | Decided |
-| RE3 | One embedding per article | Decided |
-| RE4 | Embedding model chosen by measuring 2 or 3 small local models | Decided |
-| RE5 | Reciprocal rank fusion, constant 60 | Decided |
-| RE6 | Each search returns 100 to 200 candidates | Proposed |
-| RE7 | The query goes as typed, stopwords removed for BM25 | Proposed |
-| RE8 | Evaluation set of about 50 searches, judged blind, scored by kind of query | Proposed |

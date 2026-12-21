@@ -23,16 +23,3 @@ cap so that relevance stays first.
 
 **Why recency stays small.** Over one week every article is recent, so its effect is weak and hard
 to measure; the repo README says so. In production, with a deeper history, it would matter more.
-
-## Decisions
-
-Statuses are defined in the [README](README.md).
-
-| # | Decision | Status |
-|---|---|---|
-| RA1 | Relevance is the RRF score from Retrieval | Decided |
-| RA2 | One article per story, the best-scored copy | Decided (Sourcing S9) |
-| RA3 | A small recency boost | Decided |
-| RA4 | A small story-size boost | Decided |
-| RA5 | At most one article per domain in the top 5 | Decided |
-| RA6 | Boosts multiply the RRF score; weights set on the evaluation set, capped | Proposed |

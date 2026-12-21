@@ -61,7 +61,7 @@ replays every batch with `load_batch`.
 | `bm25(query, k)`: top k, field weights set by Retrieval | SQLite FTS5 | 20 / 57 ms |
 | `knn(vector, k)`: exact cosine top k | numpy over the vectors loaded at startup | 31 / 34 ms |
 | `fetch(ids)`, fusion, boosts, one article per story | SQLite and the app | 1 / 1 ms |
-| Whole search, top 5 | | 52 / 89 ms |
+| Whole search, top 5 (target: p95 ≤ 150 ms) | | 52 / 89 ms |
 
 Each search returns 100 to 200 candidates, so that 5 distinct stories remain after keeping one
 article per story.
@@ -75,20 +75,6 @@ article per story.
   standard library.
 - **At API start:** the API refuses to run if `snapshot_meta` names another embedding model than
   its own, then loads the vectors into RAM (1.6 s, 1.5 GB).
-
-## Decisions
-
-Statuses are defined in the [README](README.md).
-
-| # | Decision | Status |
-|---|---|---|
-| ST1 | Documents and BM25 in one SQLite file: FTS5, three weighted fields | Decided |
-| ST2 | Vector search is an exact numpy scan, with no ANN index | Decided |
-| ST3 | Vectors stored as int8: recall 0.994 | Decided |
-| ST4 | Every copy indexed, one article per story at query time | Decided (Sourcing S9) |
-| ST5 | Latency target: p95 ≤ 150 ms server side, top 5, 1M docs | Decided |
-| ST6 | Documents arrive complete; only the cluster size changes later | Decided (Sourcing S8) |
-| ST7 | BM25, filters and row fetch in SQLite; fusion and collapse in the app | Decided |
 
 ## Left out of the MVP
 

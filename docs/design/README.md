@@ -3,16 +3,16 @@
 A news search engine: a free-text query returns 5 news articles (title, url, source, date). The
 depth goes into the offline data pipeline: collecting, cleaning, grouping copies and indexing.
 
-| Block | Page | Status |
-|---|---|---|
-| Sourcing | [01-sourcing.md](01-sourcing.md) | Decided |
-| Storage | [02-storage.md](02-storage.md) | Decided |
-| Retrieval | [03-retrieval.md](03-retrieval.md) | Decided; candidate count, query handling and evaluation set proposed |
-| Ranking | [04-ranking.md](04-ranking.md) | Decided; boost weights to set on the evaluation set |
-| Appendix | [appendix.md](appendix.md) | Measurements and details, for readers who want to dig further |
+| Block | Page |
+|---|---|
+| Sourcing | [01-sourcing.md](01-sourcing.md) |
+| Storage | [02-storage.md](02-storage.md) |
+| Retrieval | [03-retrieval.md](03-retrieval.md) |
+| Ranking | [04-ranking.md](04-ranking.md) |
+| Measurements and details | [appendix.md](appendix.md) |
 
-Statuses used in every page: **Decided** (the author decided it), **Proposed** (a suggestion still
-to validate), **Work in progress** (not defined yet).
+Everything in these pages is decided, except the [open points](#open-points), to close while
+building the V0.
 
 ## Glossary
 
@@ -41,14 +41,11 @@ One endpoint, `GET /search?q=<free text>`, returns the 5 most relevant articles 
 }
 ```
 
-| # | Decision | Status |
-|---|---|---|
-| A1 | 4 fields per result: `title`, `url`, `source` (the outlet name, else its domain), `published_at`. More may come later | Decided |
-| A2 | Served with FastAPI | Decided |
-| A3 | p95 ≤ 150 ms server side ([Storage](02-storage.md), ST5) | Decided |
-| A4 | An empty query is rejected (422); a query with few matches returns fewer than 5 results | Proposed |
+- 4 fields per result: `title`, `url`, `source` (the outlet name, else its domain) and
+  `published_at`. More may come later.
+- Served with FastAPI, p95 ≤ 150 ms server side.
 
-## Constraints (Decided)
+## Constraints
 
 - **One week of English news, 2026-12-12 to 2026-12-18 UTC,** taken once and replayed as GDELT's
   15-minute batches, the way a production pipeline would consume them. The repo README states the
@@ -93,3 +90,15 @@ flowchart LR
   records them.
 - **Observability.** Every run writes a report: files, rows kept and dropped by reason, join rate,
   share of copies.
+
+## Open points
+
+To close while building the V0, each with a measurement where it applies:
+1. **Embedding model:** measure 2 or 3 small local models ([Retrieval § 3](03-retrieval.md#3-embedding-model)).
+2. **Candidates per search:** 100 to 200 ([Retrieval § 1](03-retrieval.md#1-two-searches-one-list)).
+3. **The query:** used as typed, stopwords removed for BM25 ([Retrieval § 4](03-retrieval.md#4-the-query)).
+4. **Evaluation set:** about 50 searches, judged blind, scored by kind of query
+   ([Retrieval § 5](03-retrieval.md#5-evaluation)).
+5. **Boosts:** the formula and its weights ([Ranking](04-ranking.md)).
+6. **Edge queries:** an empty query rejected (422); a query with few matches returns fewer than 5
+   results.

@@ -1,7 +1,8 @@
 # 01 · Sourcing
 
-Sourcing collects one week of English news, cleans it, groups the copies of the same dispatch and
-hands the documents to Storage, 15 minutes of news at a time. Measurements and GDELT details are
+Sourcing collects one week of English news (2026-12-12 to 2026-12-18 UTC, set in the config),
+cleans it, groups the copies of the same dispatch and hands the documents to Storage, 15 minutes of
+news at a time. Transforms use Polars; silver and gold are Parquet files. Measurements and GDELT details are
 in the [appendix](appendix.md#sourcing).
 
 ## 1. Two datasets compared, GDELT chosen
@@ -19,7 +20,7 @@ Two free news datasets were tested on the same day, 2026-12-18:
 | Good results in the top 5 of a keyword search, on all the text above | **73–78 %** | 68–73 % |
 
 **GDELT is chosen.** With less text per article, a keyword search finds at least as many good
-articles, for a download 20 times smaller.
+articles, for a download 20 times smaller. Article pages are not crawled.
 
 **How the last row was measured.** 30 searches written from the day's news, before looking at the
 data. The same keyword search on each dataset, top 5 kept. Each result judged relevant or not by
@@ -117,24 +118,3 @@ stories that got copies.
 
 A batch waits for its GKG file, so each document arrives complete, names included. A stored
 document never changes; only its story's size grows.
-
-## 5. Decisions
-
-Statuses are defined in the [README](README.md).
-
-| # | Decision | Status |
-|---|---|---|
-| S1 | GDELT, Article List + GKG, joined by URL | Decided |
-| S2 | English only | Decided |
-| S3 | One week, 2026-12-12 to 2026-12-18 UTC: it contains the day of the evaluation searches. Another week can be rebuilt from the config | Decided |
-| S4 | The week is replayed as 15-minute batches, in time order | Decided |
-| S5 | Raw files always kept (bronze) | Decided |
-| S6 | No crawling of article pages | Decided |
-| S7 | One Parquet file of upserts per batch for Storage | Decided |
-| S8 | A batch waits for its GKG file: each document arrives complete and never changes; a URL seen again is ignored | Decided |
-| S9 | Copies grouped offline in Sourcing; Ranking shows one article per story | Decided |
-| S10 | Three layers: bronze, silver, gold | Decided |
-| S11 | Polars for transforms, Parquet files | Decided |
-| S12 | Copies grouped incrementally, within 72 h of observation time | Decided |
-| S13 | Raw ingestion is one idempotent function per slot, `ingest_slot(T)`, ready to run from a 15-minute DAG | Decided |
-| S14 | No LLM step in the MVP (an optional topic sentence per story is left out) | Decided |
