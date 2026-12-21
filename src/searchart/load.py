@@ -1,7 +1,7 @@
 """Storage: load gold into data_dir/searchart.db, one 15-minute batch per transaction.
 
-Insert only: a document already loaded is never rewritten, so that its id, its BM25 entry and its
-vector stay in step. Only the size of a story moves, in `clusters`.
+Insert only: a document already loaded is never rewritten, so that its id, its full-text entry and
+its vector stay in step. Only the size of a story moves, in `clusters`.
 """
 
 import logging
@@ -33,7 +33,8 @@ CREATE TABLE IF NOT EXISTS docs (
     {", ".join(f"{c} TEXT" for c in DOC_COLUMNS[1:])}
 );
 CREATE INDEX IF NOT EXISTS docs_cluster_id ON docs (cluster_id);
--- BM25 index on three fields; it reads the text from docs, and the trigger fills it on insert.
+-- Full-text index on three fields (FTS5 finds the matches, its bm25() ranks them). It reads the
+-- text from docs, and the trigger fills it on insert.
 CREATE VIRTUAL TABLE IF NOT EXISTS docs_fts USING fts5 (
     title, description, names, content = 'docs', content_rowid = 'id', tokenize = 'porter unicode61'
 );

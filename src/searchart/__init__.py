@@ -21,7 +21,7 @@ def main() -> None:
     fetch = sub.add_parser("fetch", help="download the window's GDELT files into bronze")
     fetch.add_argument("--workers", type=int, default=8)
     sub.add_parser("process", help="bronze → silver → gold, slot by slot in time order")
-    sub.add_parser("load", help="gold → searchart.db: documents, BM25 index and embeddings")
+    sub.add_parser("load", help="gold → searchart.db: documents, full-text index and embeddings")
     args = parser.parse_args()
 
     _setup_logging()

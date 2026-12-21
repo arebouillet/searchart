@@ -76,12 +76,19 @@ ORDER BY c.size DESC LIMIT 5;     -- the biggest stories of the week, by their f
 | `snapshot_meta` | `key`, `value` | the window, the source, the embedding model and its revision, the int8 scale, the schema version |
 | `batches` | `slot`, `docs` | the gold slots loaded, and how many documents each added |
 
-The BM25 index, `docs_fts`, covers the title, the description and the names, with words reduced to
-their stem. It is an SQLite FTS5 table, which DuckDB cannot read; query it with `sqlite3`:
+`docs_fts` is the full-text index (SQLite FTS5) of the title, the description and the names: for
+each word, reduced to its stem, the articles that contain it. FTS5 finds the articles that match a
+query, and BM25 ranks them (`ORDER BY rank`). DuckDB cannot read an FTS5 table; query it with
+`sqlite3`:
 
 ```sh
 sqlite3 data/searchart.db "SELECT title FROM docs_fts WHERE docs_fts MATCH 'jensen huang' ORDER BY rank LIMIT 5"
 ```
+
+`vectors` holds the meaning of each article: 512 numbers computed by the embedding model from its
+title and description. Two articles on the same topic have close vectors, even in other words. The
+numbers are stored as integers from -127 to 127, to take 4 times less room: an integer divided by
+`int8_scale` gives the original number back, within 0.002.
 
 ## Data
 

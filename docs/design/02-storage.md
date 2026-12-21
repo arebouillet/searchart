@@ -5,8 +5,8 @@ Storage keeps the searchable snapshot in one SQLite file. Benchmark numbers are 
 
 ## What
 
-One SQLite file, `searchart.db`, holds the whole searchable snapshot: the documents, a BM25 index
-on three text fields, one embedding per document, and what produced the snapshot. The pipeline
+One SQLite file, `searchart.db`, holds the whole searchable snapshot: the documents, a full-text index
+on three text fields (FTS5, whose matches BM25 ranks), one embedding per document, and what produced the snapshot. The pipeline
 writes it one 15-minute batch at a time; the API opens it read-only.
 
 ## Why
@@ -54,7 +54,7 @@ One transaction per 15-minute batch of gold rows:
    retrain, merge or optimize. A second run loads only the batches not marked yet.
 
 Measured on the week: 672 batches, 793,126 documents in 109 s, embeddings included. The file is
-1.66 GiB: `docs` 785 MiB, `vectors` 444 MiB (512 dimensions), the BM25 index 190 MiB, the rest in
+1.66 GiB: `docs` 785 MiB, `vectors` 444 MiB (512 dimensions), the full-text index 190 MiB, the rest in
 `clusters` and the indexes. A full rebuild replays every batch with `load_batch`.
 
 ## Read path: what Storage gives Retrieval

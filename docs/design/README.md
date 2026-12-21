@@ -22,7 +22,12 @@ building the V0.
 - **`url_norm`:** the normalized article URL, the key of every document.
 - **Story:** the copies of the same dispatch republished by several sites. They share a
   `cluster_id`; no copy is deleted.
-- **BM25:** keyword search ranking, where the rare words of a query weigh more.
+- **Full-text index (FTS):** like the index of a book: for each word, reduced to its stem, the
+  documents that contain it. It finds the documents that match the words of a query. SQLite's is
+  FTS5.
+- **BM25:** the formula that ranks those matches: the rare words of a query weigh more, a repeated
+  word counts with a ceiling, and a word in a short field weighs more than in a long one. FTS5
+  finds, BM25 ranks.
 - **Embedding:** a vector that represents the meaning of a text; texts on the same topic are close.
 - **ANN index (HNSW):** a structure that finds close vectors fast, but approximately.
 - **Recall:** the share of the true best results that a search finds.
