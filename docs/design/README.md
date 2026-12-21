@@ -1,98 +1,95 @@
 # searchart design
 
-A news search engine: a free-text query returns 5 news articles (title, url, source, date), ranked.
-The exercise leaves open how news is collected, how a query is understood and how results are
-ranked. It asks to go deep where it matters for the role, here data engineering, and to say what was
-left out. The depth goes into the offline data pipeline.
+A news search engine: a free-text query returns 5 news articles (title, url, source, date). The
+depth goes into the offline data pipeline: collecting, cleaning, grouping copies and indexing.
 
-| Block | File | Status |
+| Block | Page | Status |
 |---|---|---|
 | Sourcing | [01-sourcing.md](01-sourcing.md) | Decided |
 | Storage | [02-storage.md](02-storage.md) | Decided |
-| Retrieval | [03-retrieval.md](03-retrieval.md) | Decided; embedding model to measure |
+| Retrieval | [03-retrieval.md](03-retrieval.md) | Decided; candidate count, query handling and evaluation set proposed |
 | Ranking | [04-ranking.md](04-ranking.md) | Decided; boost weights to set on the evaluation set |
-| Appendix | [appendix.md](appendix.md) | Details and measurements, for readers who want to dig further |
+| Appendix | [appendix.md](appendix.md) | Measurements and details, for readers who want to dig further |
 
-Statuses used in every file:
-- **Decided** means the author decided it.
-- **Proposed** means a suggestion still to validate.
-- **Work in progress** means not defined yet.
+Statuses used in every page: **Decided** (the author decided it), **Proposed** (a suggestion still
+to validate), **Work in progress** (not defined yet).
 
-## What the engine does (Decided)
+## Glossary
 
-One endpoint, `GET /search?q=<free text>`, returns the 5 most relevant news articles of the
-snapshot. Each result carries its title, url, source (the publisher's domain or name) and
-publication date.
+- **Batch, slot:** 15 minutes of GDELT files, the unit of processing.
+- **bronze, silver, gold:** the raw files; the cleaned and joined articles; the articles grouped
+  into stories, ready for Storage.
+- **`url_norm`:** the normalized article URL, the key of every document.
+- **Story:** the copies of the same dispatch republished by several sites. They share a
+  `cluster_id`; no copy is deleted.
+- **BM25:** keyword search ranking, where the rare words of a query weigh more.
+- **Embedding:** a vector that represents the meaning of a text; texts on the same topic are close.
+- **ANN index (HNSW):** a structure that finds close vectors fast, but approximately.
+- **Recall:** the share of the true best results that a search finds.
+- **p95:** the time under which 95 % of the queries answer.
+
+## What the engine does
+
+One endpoint, `GET /search?q=<free text>`, returns the 5 most relevant articles of the snapshot.
 
 ```json
 {
-  "query": "Strait of Hormuz ship attacks",
+  "query": "Micron earnings",
   "results": [
-    {"title": "...", "url": "https://...", "source": "stripes.com", "published_at": "2026-12-18T09:49:00Z"}
+    {"title": "...", "url": "https://...", "source": "CNBC", "published_at": "2026-12-18T11:14:04Z"}
   ]
 }
 ```
 
-- **Decided:** exactly these 4 fields per result, served with FastAPI, p95 ≤ 150 ms server side.
-  More fields (story size, a snippet) may come later.
-- **Proposed:** an empty query is rejected (422); a query with few matches returns fewer than 5
-  results.
+| # | Decision | Status |
+|---|---|---|
+| A1 | 4 fields per result: `title`, `url`, `source` (the outlet name, else its domain), `published_at`. More may come later | Decided |
+| A2 | Served with FastAPI | Decided |
+| A3 | p95 ≤ 150 ms server side ([Storage](02-storage.md), ST5) | Decided |
+| A4 | An empty query is rejected (422); a query with few matches returns fewer than 5 results | Proposed |
 
 ## Constraints (Decided)
 
-- **One-shot snapshot of one week of English news.** No continuous ingestion, but the snapshot is
-  built by replaying the source's own 15-minute batches, the way a production pipeline would
-  consume them. The README states the date range and what production would change: depth of
-  history, freshness, volume.
-- **No LLM at query time.** An LLM may run offline to enrich documents, behind a cost cap, a
-  content-addressed cache and a dry-run mode.
-- **Local and embedded.** The processed snapshot ships as a GitHub Release asset (each file under
-  2 GiB, with its checksum). A reviewer goes from clone to a first `/search` call with a few `make`
-  commands. The snapshot can also be rebuilt from the source.
-- **Raw data is kept.** Processing and indexing can be rerun without downloading again.
+- **One week of English news, 2026-12-12 to 2026-12-18 UTC,** taken once and replayed as GDELT's
+  15-minute batches, the way a production pipeline would consume them. The repo README states the
+  range and what production would change: depth of history, freshness, volume.
+- **No LLM at query time.** The MVP has no LLM step at all. An offline one (a one-sentence topic per
+  story) is left out; if added, it runs behind a cost cap, a content-addressed cache and a dry-run,
+  and its prompt version goes into the snapshot.
+- **Local and embedded.** The snapshot ships as a GitHub Release asset under 2 GiB, with its
+  checksum. A reviewer goes from clone to a first `/search` call with a few `make` commands, or
+  rebuilds the snapshot from GDELT.
 
 ## The four blocks
 
 ```mermaid
 flowchart LR
     subgraph offline["Offline: build the snapshot"]
-        SRC["GDELT<br/>Article List + GKG"] --> SO["<b>Sourcing</b><br/>fetch, keep raw, parse,<br/>clean, join, dedup, enrich"]
-        SO -->|"document upserts,<br/>15-min batches"| ST[("<b>Storage</b><br/>documents, BM25 index,<br/>vector index")]
+        SRC["GDELT<br/>Article List + GKG"] --> SO["<b>Sourcing</b><br/>download, keep raw, clean,<br/>join, group copies, embed"]
+        SO -->|"one Parquet file<br/>per 15-min batch"| ST[("<b>Storage</b><br/>documents, BM25 index,<br/>vectors")]
     end
     subgraph online["Online: /search"]
         Q["free-text query"] --> RE["<b>Retrieval</b><br/>BM25 + vector candidates,<br/>fusion"]
-        RE --> RA["<b>Ranking</b><br/>relevance, recency, story size,<br/>diversity, collapse duplicates"]
+        RE --> RA["<b>Ranking</b><br/>relevance, recency, story size,<br/>one per story and per site"]
         RA --> OUT["top 5"]
     end
     ST --> RE
 ```
 
-| Block | Responsibility | Input | Output |
-|---|---|---|---|
-| Sourcing | Acquire the GDELT files and keep them raw. Parse, clean, join the two datasets, deduplicate, enrich | GDELT servers | Document upserts, batch by batch |
-| Storage | Persist documents, the BM25 (keyword) index and the vectors, batch by batch | Document upserts | The snapshot: file(s) plus checksum |
-| Retrieval | Turn a query into a scored candidate set | Query and snapshot | Candidates with their BM25 and vector scores |
-| Ranking | Order the candidates, collapse duplicates, keep 5 | Candidates | 5 results |
-
-**Decided: where the earlier pipeline stages live.** Processing, dedup and enrichment run offline,
-so they belong to Sourcing, which hands Storage clean documents. Collapsing duplicates at query
-time belongs to Ranking.
-
-### Contract between Sourcing and Storage
-
-Sourcing writes **one Parquet file of upserts per batch** (its gold layer, Decided), keyed by the
-normalized URL. An upsert inserts a document, or updates it when its key already exists. Storage
-loads these files. The raw batches (bronze) are always kept. The document schema is in
-[01-sourcing.md § 4](01-sourcing.md#4-what-storage-receives). Each document arrives complete,
-with its GKG names. A later batch only updates the size of a story when it gets new copies.
+| Block | Does | Hands over |
+|---|---|---|
+| Sourcing | Download GDELT, keep the raw files, clean, join, group copies into stories, embed | One Parquet file per 15-minute batch, keyed by `url_norm`: schema in [Sourcing § 4](01-sourcing.md#4-what-storage-receives) |
+| Storage | Keep documents, the BM25 index and the vectors, batch by batch | The snapshot: one SQLite file plus its checksum |
+| Retrieval | Turn a query into scored candidates | 100 to 200 candidates |
+| Ranking | Order the candidates, keep one per story and per site | 5 results |
 
 ## Cross-cutting
 
 - **Evaluation.** Every choice is backed by a measurement. The test searches are written before
   looking at the data, and each result is judged without knowing which option produced it. The
-  choice of the source is the first example: see
-  [01-sourcing.md § 1](01-sourcing.md#1-two-datasets-compared-gdelt-chosen).
-- **Configuration.** The date window, the embedding model and the prompt versions live in one config
-  file. The snapshot records them.
+  first example is the choice of the dataset
+  ([Sourcing § 1](01-sourcing.md#1-two-datasets-compared-gdelt-chosen)).
+- **Configuration.** The date window and the embedding model live in one config file; the snapshot
+  records them.
 - **Observability.** Every run writes a report: files, rows kept and dropped by reason, join rate,
-  dedup rate.
+  share of copies.

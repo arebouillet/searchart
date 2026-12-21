@@ -8,7 +8,7 @@ over the snapshot and merges them into one list. No LLM runs at query time.
 | | Keyword search (BM25) | Meaning search (vectors) |
 |---|---|---|
 | Finds | exact words, names, rare terms | the same topic in other words, vague questions |
-| Over | title, description and GKG names, one weight per field | an embedding of title + description, one per article |
+| Over | title, description and GKG names, one weight per field | an embedding (a vector of the meaning) of title + description, one per article |
 | Engine | SQLite FTS5 ([Storage](02-storage.md)) | exact scan in numpy ([Storage](02-storage.md)) |
 | Returns | top 100 to 200 | top 100 to 200 |
 

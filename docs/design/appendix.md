@@ -7,7 +7,7 @@ Details for readers who want to dig further. Each block page stays short and lin
 ### Comparison of the two datasets
 
 Measured on 2026-12-18, 30 searches, top 5 per search, so 150 results per variant. 428 distinct
-articles judged by Claude Haiku and Claude Sonnet, blind to the source. They disagree or are unsure
+articles judged by Claude Haiku and Claude Sonnet, blind to the dataset. They disagree or are unsure
 on 22 of them: the low end of each range counts those as not relevant, the high end as relevant.
 
 | Text searched | GDELT | CC-NEWS |
@@ -34,6 +34,15 @@ on 22 of them: the low end of each range counts those as not relevant, the high 
 | Docs | [announcement](https://blog.gdeltproject.org/announcing-the-gdelt-article-list-rss-feed/) | [codebook](http://data.gdeltproject.org/documentation/GDELT-Global_Knowledge_Graph_Codebook-V2.1.pdf) |
 
 `…` is `https://storage.googleapis.com/data.gdeltproject.org`: see the first trap below.
+
+### Cleaning rules (silver)
+
+| Field | Rule |
+|---|---|
+| `url_norm` | lowercase host, strip `www.`, drop the fragment and the tracking parameters (`utm_*`, `fbclid`, `gclid`), strip the trailing `/` |
+| `title` | HTML entities decoded and trimmed; stored as published, without the lowercasing used to compare titles |
+| `names` | from `V2.1AllNames`: character offsets and duplicates removed, joined as text for BM25 |
+| English | Article List rows with `lang` = `en` |
 
 ### GDELT traps
 
@@ -146,16 +155,9 @@ The known-item check needs no labels: the target is the doc the query was cut fr
 broken plumbing but says nothing about relevance. On BM25 alone, known-item success@5 is 0.933 for
 SQLite FTS5, 0.903 for Tantivy, 0.856 for DuckDB and 0.853 for LanceDB (M).
 
-### Polars as a store: probe on one thread (M)
-
-| Use | Result |
-|---|---|
-| Exact k-NN f32, numpy over a RAM matrix, Polars masks for the filters | 38 / 45 ms (40 / 43 ms with a date filter) |
-| Keyword search without an index (`str.count_matches` on every row) | 128 / 150 ms, and not BM25 (no IDF, no length normalization) |
-| Upsert of one batch | 58 ms in memory, then 1.1 s to rewrite the Parquet file (86 MiB): no update in place |
-
-Polars cannot be the store: no inverted index, no ANN index, no upsert on disk. It fits the
-offline pipeline, and the probe showed that an exact scan is fast enough at 1M docs.
+**Polars as a store** (probe, M): exact k-NN over a RAM matrix in 38 / 45 ms, but a keyword
+scan without an index takes 128 / 150 ms and is not BM25, and each batch rewrites the whole
+Parquet file (1.1 s). It fits the offline pipeline, not the store.
 
 ### Facts from documentation (D)
 
@@ -166,12 +168,7 @@ offline pipeline, and the probe showed that an exact scan is fast enough at 1M d
 | DuckDB VSS: HNSW persistence is experimental, WAL recovery is not implemented, the whole index is written at each checkpoint, f32 only, the index must fit in RAM | https://duckdb.org/docs/2.0/core_extensions/vss.html |
 | DuckDB FTS: stale after changes unless created with `incremental = 1` | https://duckdb.org/docs/2.0/core_extensions/full_text_search.html |
 | sqlite-vec: ANN (rescore, DiskANN, IVF) only in 0.1.10 alphas (last one 2026-05-18); stable 0.1.9 is brute force | https://github.com/asg017/sqlite-vec/releases |
-| hnswlib: last release 0.8.0 (2023-12), no wheel for Python 3.14 | https://pypi.org/project/hnswlib/ |
-| pg_textsearch: BM25 inside Postgres 17–19 (Postgres option, not measured) | https://github.com/timescale/pg_textsearch |
 | `compression.zstd` is in the standard library of Python 3.14 (import checked, M) | https://docs.python.org/3.14/library/compression.zstd.html |
-
-Observed in the APIs (M): usearch 2.26.6 `Index.search` takes no filter argument; sqlite-vec 0.1.9
-rejects `INSERT OR REPLACE` on `vec0` tables.
 
 ### Estimates and assumptions
 
