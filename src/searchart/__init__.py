@@ -33,6 +33,9 @@ def main() -> None:
     search = sub.add_parser("search", help="print the results of a query")
     search.add_argument("query")
     search.add_argument("--limit", type=int, default=5, help="number of results (default 5)")
+    evaluation = sub.add_parser("eval", help="score the search on eval/queries.jsonl, by query type")
+    evaluation.add_argument("--set", action="append", default=[], metavar="NAME=VALUE",
+                            help="change a [search] setting for this run, e.g. --set w_recency=0.5")
     args = parser.parse_args()
 
     _setup_logging()
@@ -51,10 +54,13 @@ def main() -> None:
         _serve(cfg, args.host, args.port)
     if args.command == "search":
         _search(cfg, args.query, args.limit)
+    if args.command == "eval":
+        _eval(cfg, args.set)
 
 
 class _StepFormatter(logging.Formatter):
-    """Prefixes each line with its step: [download], [process], [dedup], [embed], [load], [snapshot] or [search]."""
+    """Prefixes each line with its step: [download], [process], [dedup], [embed], [load], [snapshot],
+    [search] or [eval]."""
 
     def format(self, record: logging.LogRecord) -> str:
         record.step = record.name.removeprefix("searchart.")
@@ -136,14 +142,14 @@ def _download(cfg: Config) -> None:
              meta["window_end"], meta["embedding_model"])
 
 
-def _engine(cfg: Config):
+def _engine(cfg: Config, settings=None):
     from searchart.search import Engine
 
     db = cfg.data_dir / "searchart.db"
     if not db.exists():
         raise SystemExit(f"{db} not found: run `make build-from-snapshot` first")
     began = time.monotonic()
-    engine = Engine(db, load_embedder(cfg.model, cfg.revision), cfg.search)
+    engine = Engine(db, load_embedder(cfg.model, cfg.revision), settings or cfg.search)
     logging.getLogger("searchart.search").info("%d articles ready to search, loaded in %.1f s",
                                                len(engine.ids), time.monotonic() - began)
     return engine
@@ -166,6 +172,39 @@ def _search(cfg: Config, query: str, limit: int) -> None:
     print(f"\n{len(results)} results for {query!r} in {1000 * (time.monotonic() - began):.0f} ms\n")
     for i, r in enumerate(results, start=1):
         print(f"{i}. {r['title']}\n   {r['source']}, {r['published_at']}\n   {r['url']}\n")
+
+
+def _eval(cfg: Config, overrides: list[str]) -> None:
+    import dataclasses
+
+    from searchart.evaluate import evaluate, format_table, judgment_map, parse_overrides
+    from searchart.silver import url_norm
+
+    began = datetime.now(UTC)
+    settings = parse_overrides(overrides, cfg.search)
+    engine = _engine(cfg, settings)
+    queries = [json.loads(line) for line in Path("eval/queries.jsonl").read_text().splitlines()]
+    judged = Path("eval/judgments.jsonl")
+    judgments = judgment_map(json.loads(line) for line in judged.read_text().splitlines()) if judged.exists() else {}
+
+    def story_of(url_norm: str) -> str | None:
+        row = engine.con.execute("SELECT cluster_id FROM docs WHERE url_norm = ?", (url_norm,)).fetchone()
+        return row[0] if row else None
+
+    report = evaluate(queries, engine.search, story_of, judgments)
+    for item in report["unjudged"]:  # the judge reads the description too
+        row = engine.con.execute("SELECT description FROM docs WHERE url_norm = ?", (url_norm(item["url"]),)).fetchone()
+        item["description"] = row[0] if row else None
+    todo = cfg.data_dir / "eval" / "unjudged.jsonl"
+    todo.parent.mkdir(parents=True, exist_ok=True)
+    todo.write_text("".join(json.dumps(item, ensure_ascii=False) + "\n" for item in report["unjudged"]))
+    report["settings"] = dataclasses.asdict(settings)
+    path = _write_report(cfg.data_dir, "eval", began, report)
+    print(f"\n{format_table(report)}\n")
+    log = logging.getLogger("searchart.eval")
+    if report["unjudged"]:
+        log.info("%d results not judged yet, counted as not relevant: %s", len(report["unjudged"]), todo)
+    log.info("report with every result: %s", path)
 
 
 def _write_report(data_dir: Path, name: str, began: datetime, report: dict) -> Path:
