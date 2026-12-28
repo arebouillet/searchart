@@ -9,6 +9,14 @@ from searchart.silver import url_norm
 TYPES = ["keywords", "entity", "question", "paraphrase", "broad", "abstain"]
 SPLITS = ["tuned", "held-out"]  # the queries used to choose the settings, and those written after
 
+LEGEND = """\
+p@5            share of relevant results in the first 5, from 0 to 1: the main score
+p@10           the same in the first 10
+found@5        share of queries with at least one relevant result in the first 5
+reference@10   share of queries where an article picked by a news search engine is in the first 10,
+               of the queries whose article is in the base
+unjudged       results nobody judged yet, counted as not relevant"""
+
 
 def judgment_map(rows: Iterable[dict]) -> dict[tuple[str, str], bool]:
     """(query id, normalized URL) → relevant. A human judgment wins over a model's, whatever the order."""

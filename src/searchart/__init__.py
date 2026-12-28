@@ -183,7 +183,7 @@ def _search(cfg: Config, query: str, limit: int) -> None:
 def _eval(cfg: Config, overrides: list[str]) -> None:
     import dataclasses
 
-    from searchart.evaluate import evaluate, format_table, judgment_map, parse_overrides
+    from searchart.evaluate import LEGEND, evaluate, format_table, judgment_map, parse_overrides
     from searchart.silver import url_norm
 
     began = datetime.now(UTC)
@@ -206,7 +206,7 @@ def _eval(cfg: Config, overrides: list[str]) -> None:
     todo.write_text("".join(json.dumps(item, ensure_ascii=False) + "\n" for item in report["unjudged"]))
     report["settings"] = dataclasses.asdict(settings)
     path = _write_report(cfg.data_dir, "eval", began, report)
-    print(f"\n{format_table(report)}\n")
+    print(f"\n{format_table(report)}\n\n{LEGEND}\n")
     log = logging.getLogger("searchart.eval")
     if report["unjudged"]:
         log.info("%d results not judged yet, counted as not relevant: %s", len(report["unjudged"]), todo)

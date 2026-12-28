@@ -1,6 +1,6 @@
 import pytest
 
-from searchart.evaluate import evaluate, format_table, judgment_map, parse_overrides
+from searchart.evaluate import LEGEND, evaluate, format_table, judgment_map, parse_overrides
 from searchart.search import Settings
 
 
@@ -128,3 +128,10 @@ def test_the_queries_never_used_for_tuning_are_also_scored_apart():
     assert report["by_split"]["tuned"]["p@5"] == pytest.approx(1 / 5)
     assert report["by_split"]["held-out"] | {"p@5": 0.0, "queries": 1} == report["by_split"]["held-out"]
     assert [line.split()[0] for line in format_table(report).splitlines()][-2:] == ["tuned", "held-out"]
+
+
+def test_the_legend_explains_every_column_of_the_table():
+    report = evaluate([query("q1", "floods")], search_returning({}), no_story, {})
+    columns = format_table(report).splitlines()[0].split()[2:]
+
+    assert [line.split()[0] for line in LEGEND.splitlines() if line[0] != " "] == columns

@@ -48,13 +48,20 @@ They come in two groups (`split`):
 
 ## The scores
 
-- **p@5, p@10**: share of relevant results among the first 5 or 10. A missing result counts as not
-  relevant, so an engine that returns 2 good results scores at most 0.40 at 5.
-- **found@5**: share of queries with at least one relevant result in the first 5.
-- **reference@10**: share of queries where one of the news engine's articles, or a copy of its
-  story on another site, is in the first 10. Only the queries with such an article in the base count.
-- **abstain**: share of these queries that got nothing back, and the mean number of results.
-- **unjudged**: results with no judgment yet. They count as not relevant until judged.
+Every score goes from 0 (worst) to 1 (best).
+
+| Score | The question it answers | Example |
+|---|---|---|
+| **p@5** (precision at 5) | Of the 5 results shown, how many are relevant? This is the main score, since `/search` returns 5 articles | 4 good results out of 5: 0.80 |
+| **p@10** | The same on the first 10, to see whether quality drops further down | 7 good results out of 10: 0.70 |
+| **found@5** | Does the user find at least one good article in the first 5? | 11 queries out of 12: 0.92 |
+| **reference@10** | Are the articles picked by a news search engine, or copies of their story, in our first 10? | `0.17 of 6`: 1 query out of the 6 whose reference is in our base |
+| **unjudged** | How many results has nobody judged yet? They count as not relevant, so the scores are only final at 0 | 0 |
+
+A missing result counts as not relevant: 2 good results and nothing else is 0.40 at 5, not 1.00.
+
+The **abstain** queries have no good answer, so they are scored apart: how many got nothing back, which
+is what we want, and how many results they got on average.
 
 ## How results are judged
 
@@ -80,18 +87,18 @@ before the event), and a judgment `by: human` overrides them.
 
 `make eval` on the snapshot of 12 to 28 December, with the engine as configured:
 
-```
-type             queries    p@5   p@10  found@5    reference@10  unjudged
-keywords              12   0.88   0.83     1.00       0.00 of 8         0
-entity                11   0.98   0.92     1.00       0.00 of 6         0
-question              11   0.98   0.94     1.00       0.00 of 6         0
-paraphrase            11   0.62   0.60     0.91       0.17 of 6         0
-broad                  8   0.90   0.88     1.00       0.00 of 4         0
-abstain                4   nothing returned for 0.50 of them, 5.0 results on average
-all but abstain       53   0.87   0.83     0.98      0.03 of 30         0
-tuned                 39   0.88   0.85     1.00      0.05 of 20         0
-held-out              14   0.86   0.76     0.93      0.00 of 10         0
-```
+| Queries | Count | Relevant in the first 5 (p@5) | Relevant in the first 10 (p@10) | At least one good in the first 5 (found@5) | Reference in the first 10 (reference@10) |
+|---|---|---|---|---|---|
+| keywords | 12 | 0.88 | 0.83 | 1.00 | 0.00 of 8 |
+| entity | 11 | 0.98 | 0.92 | 1.00 | 0.00 of 6 |
+| question | 11 | 0.98 | 0.94 | 1.00 | 0.00 of 6 |
+| paraphrase | 11 | 0.62 | 0.60 | 0.91 | 0.17 of 6 |
+| broad | 8 | 0.90 | 0.88 | 1.00 | 0.00 of 4 |
+| **all of the above** | **53** | **0.87** | **0.83** | **0.98** | 0.03 of 30 |
+| of which tuned | 39 | 0.88 | 0.85 | 1.00 | 0.05 of 20 |
+| of which held-out | 14 | 0.86 | 0.76 | 0.93 | 0.00 of 10 |
+
+Every result is judged. Of the 4 abstain queries, 2 got nothing back; the average is 5 results.
 
 **The held-out queries score almost the same at 5 (0.86 against 0.88),** so the settings are not
 fitted to the queries they were chosen on. Two misses are worth knowing:
