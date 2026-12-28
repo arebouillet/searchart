@@ -23,7 +23,7 @@ make build-from-snapshot   # installs the dependencies, downloads the data
 make serve                 # starts the API (about 15 s; the first start also downloads the models)
 ```
 
-Then, in another terminal:
+Leave it running: the engine is loaded once, then each search takes about 0.3 s. In another terminal:
 
 ```sh
 curl 'http://127.0.0.1:8000/search?q=netflix+world+cup'

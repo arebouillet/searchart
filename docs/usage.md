@@ -6,30 +6,38 @@
 
 The data must be there first: [Setup](setup.md).
 
-## Three ways to search
+## Start the engine once, then search
 
-### 1. In the browser, with the API's test page
+**This is the best way to test, by hand or at scale.** Start the API and leave it running:
 
-Start the API with `make serve`, open **http://127.0.0.1:8000/docs**, unfold `GET /search`, click *Try it out*, fill `q`,
-then *Execute*:
+```sh
+make serve
+```
+
+It loads the engine once (about 15 s), then each search takes about 0.3 s.
+
+### In the browser
+
+Open **http://127.0.0.1:8000/docs**, unfold `GET /search`, click *Try it out*, fill `q`, then *Execute*:
 
 ![The API's test page: the query "who won the mls cup?" with a limit of 3, and its JSON answer](assets/api-docs.png)
 
-### 2. From the terminal, without the API
-
-```sh
-uv run searchart search "us strikes cuba"
-```
-
-![The terminal: 5 articles on the US strikes on Cuba, with their outlet, date and URL](assets/terminal.png)
-
-Each run loads the engine again (about 15 s). `--limit 10` gives more results.
-
-### 3. From any program, over HTTP
+### From a program, or with many queries
 
 ```sh
 curl 'http://127.0.0.1:8000/search?q=netflix+world+cup&limit=3'
 ```
+
+To evaluate the engine on your own queries, put them in a file, one per line, and keep every answer:
+
+```sh
+while IFS= read -r q; do
+  curl -sG http://127.0.0.1:8000/search --data-urlencode "q=$q"; echo
+done < my_queries.txt > answers.jsonl
+```
+
+Each line of `answers.jsonl` holds one query and its results; 30 queries took 12 s on a laptop. To score the engine on our 57 queries, already judged:
+`make eval` ([Evaluation](05-evaluation.md)).
 
 | Parameter | Meaning |
 |---|---|
@@ -41,6 +49,17 @@ curl 'http://127.0.0.1:8000/search?q=netflix+world+cup&limit=3'
 | `title`, `url` | as published |
 | `source` | the outlet's name, else its site |
 | `published_at` | the publication time, in UTC; when unknown, the time GDELT saw the page |
+
+## One search, without the API
+
+```sh
+uv run searchart search "us strikes cuba"
+```
+
+![The terminal: 5 articles on the US strikes on Cuba, with their outlet, date and URL](assets/terminal.png)
+
+Handy for a single query, but **it loads the engine again every time** (about 15 s): for more than one, start the API.
+`--limit 10` gives more results.
 
 ## What to type
 
