@@ -64,10 +64,11 @@ the rest in `clusters` and the indexes. A full rebuild replays every batch with 
 | `bm25(query, k)`: top k, field weights set by Retrieval | SQLite FTS5 | 20 / 57 ms |
 | `knn(vector, k)`: exact cosine top k | numpy over the vectors loaded at startup | 31 / 34 ms |
 | `fetch(ids)`, fusion, boosts, one article per story | SQLite and the app | 1 / 1 ms |
-| Whole search, top 5 | | 52 / 89 ms |
+| Whole search, top 5, without the reranker | | 52 / 89 ms |
 
 Each search returns 200 candidates, so that 5 distinct stories remain after keeping one
-article per story.
+article per story. These are benchmark numbers; on the final snapshot a search takes about 110 ms,
+and 250 ms with the [reranker](04-ranking.md#steps).
 
 ## Packaging
 
@@ -86,6 +87,6 @@ article per story.
 - **An ANN index.** It becomes worth it past about 3M docs or a 20 ms target: usearch HNSW,
   measured in the [appendix](appendix.md#vector-precision-and-index-recall50-counted-with-ties-1m-docs-m).
 - **Article bodies.** GDELT gives none.
-- **Date and source filters.** The API takes only `q`.
+- **Date and source filters.** The API takes only `q` and `limit`.
 - **Concurrent writers, and an API that picks up new batches while running.** The API serves a
   fixed snapshot.

@@ -60,43 +60,31 @@ One endpoint, `GET /search?q=<free text>`, returns the 5 most relevant articles 
   15-minute batches, the way a production pipeline would consume them. The repo README states the
   range and what production would change: depth of history, freshness, volume.
 - **No LLM at query time.** The MVP has no LLM step at all; the reranker is a 22M-parameter
-  cross-encoder. An offline one (a one-sentence topic per
-  story) is left out; if added, it runs behind a cost cap, a content-addressed cache and a dry-run,
+  cross-encoder. An offline one (a one-sentence topic per story) is left out; if added, it runs behind a cost cap, a content-addressed cache and a dry-run,
   and its prompt version goes into the snapshot.
 - **Local and embedded.** The snapshot ships as GitHub Release assets under 2 GiB each, with their
   checksums: the search database, and gold for exploring. A tester goes from clone to a first
-  `/search` call with a few `make` commands, or rebuilds the snapshot from GDELT. `make explore` opens every table in DuckDB's web interface,
-  through the views of `explore.sql`.
+  `/search` call with a few `make` commands, or rebuilds the snapshot from GDELT. `make explore`
+  opens gold and the database in DuckDB's web interface, through the views of `explore.sql`.
 
 ## The four blocks
 
-```mermaid
-flowchart LR
-    subgraph offline["Offline: build the snapshot"]
-        SRC["GDELT<br/>Article List + GKG"] --> SO["<b>Sourcing</b><br/>download, keep raw, clean,<br/>join, group copies, embed"]
-        SO -->|"one Parquet file<br/>per 15-min batch"| ST[("<b>Storage</b><br/>documents, BM25 index,<br/>vectors")]
-    end
-    subgraph online["Online: /search"]
-        Q["free-text query"] --> RE["<b>Retrieval</b><br/>BM25 + vector candidates,<br/>fusion"]
-        RE --> RA["<b>Ranking</b><br/>relevance, recency, story size,<br/>one per story and per site"]
-        RA --> OUT["top 5"]
-    end
-    ST --> RE
-```
+The [architecture diagram](../../README.md#how-it-works) and what each data layer holds are in the
+repo README.
 
 | Block | Does | Hands over |
 |---|---|---|
 | Sourcing | Download GDELT, keep the raw files, clean, join, group copies into stories | One Parquet file per 15-minute batch, keyed by `url_norm`: schema in [Sourcing § 4](01-sourcing.md#4-what-storage-receives) |
 | Storage | Embed, then keep documents, the full-text index and the vectors, batch by batch | The snapshot: one SQLite file plus its checksum |
-| Retrieval | Turn a query into scored candidates | 200 candidates per search, merged |
-| Ranking | Order the candidates, keep one per story and per site | 5 results |
+| Retrieval | Search the words (BM25) and the meaning (vectors) | 50 candidates: 10 from BM25, 40 from the vectors |
+| Ranking | Score each candidate with the cross-encoder, add freshness and story size, keep one per story and per site | 5 results |
 
 ## Cross-cutting
 
-- **Evaluation.** Every choice is backed by a measurement. The test searches are written before
-  looking at the data, and each result is judged without knowing which option produced it. The
-  first example is the choice of the dataset
-  ([Sourcing § 1](01-sourcing.md#1-two-datasets-compared-gdelt-chosen)).
+- **Evaluation.** The main choices are backed by a measurement: the dataset
+  ([Sourcing § 1](01-sourcing.md#1-two-datasets-compared-gdelt-chosen)), the storage engine
+  ([appendix](appendix.md#storage)) and the search ([eval](../../eval/README.md)). Results are judged
+  without knowing which option produced them.
 - **Configuration.** The date window, the embedding model and every search setting live in one
   config file, `searchart.toml`; the snapshot records the window and the model.
 - **Observability.** Every run writes a report: files, rows kept and dropped by reason, join rate,

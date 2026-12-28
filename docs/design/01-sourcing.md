@@ -69,9 +69,8 @@ of 12:00–12:15 and the GKG file stamped 12:15. Sourcing then:
 2. **silver:** keeps the English articles, drops the pages that only list articles (tag, author,
    archive and search pages, homepages: 4 % of the lines), cleans titles and URLs, joins the GKG
    names on `url_norm`;
-3. **gold:** groups the copies of the same dispatch into stories, adds one embedding per article
-   (title + description, [Retrieval § 3](03-retrieval.md#3-embedding-model)), and writes one file
-   for Storage.
+3. **gold:** groups the copies of the same dispatch into stories, and writes one file for Storage,
+   which computes the embeddings when it loads it.
 
 **Copies.** A wire story is republished by many sites: 27–30 % of the articles share their title
 with another one. The rules:
@@ -116,7 +115,6 @@ stories that got copies.
 | `names`, `persons`, `organizations`, `locations` | GKG |
 | `first_seen_at` | the batch slot `T` |
 | `cluster_id`, `cluster_size` | grouping of copies |
-| `embedding` | title + description, model chosen in Retrieval |
 
 A batch waits for its GKG file, so each document arrives complete, names included. A stored
 document never changes; only its story's size grows.

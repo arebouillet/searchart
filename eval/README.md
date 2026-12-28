@@ -1,13 +1,36 @@
 # Search quality
 
-`make eval` runs every query of `queries.jsonl` on `data/searchart.db`, takes the first 10
-results, and scores them with `judgments.jsonl`, by query type.
+How do we know that the engine finds the right articles, and that a change makes it better? We ask it
+questions whose answer we know, and count the good results.
+
+```mermaid
+flowchart LR
+    N["real news,<br/>12 to 21 December"] -->|"written once"| Q["<b>queries.jsonl</b><br/>42 queries, 6 types"]
+    Q --> E["the engine,<br/>one variant"]
+    E --> R["first 10 results<br/>of each query"]
+    R -->|"never seen before"| J["<b>judge</b><br/>relevant or not?<br/>blind to the variant"]
+    J --> G["<b>judgments.jsonl</b><br/>1 606 answers"]
+    R --> M["<b>scores</b><br/>by type of query"]
+    G --> M
+    M -->|"keep the best,<br/>try another variant"| E
+```
+
+1. **Write the queries** from the news, not from what the engine returns.
+2. **Run a variant** (BM25 alone, another weight, a reranker…) and take its first 10 results.
+3. **Judge the results nobody has judged yet.** The judge sees the query and the article, not the
+   variant. An answer is kept, so the next variant only needs its new results judged.
+4. **Score by type of query,** because an average hides a type that fails.
+5. **Keep a change only if the gain is larger than the noise,** about 0.03 on 39 queries.
+
+`make eval` runs steps 2 and 4 on `data/searchart.db`, with no API key: the judgments are in the repo.
+To try another setting: `uv run searchart eval --set w_recency=2`.
 
 ## The queries
 
 42 queries on real news of 12 to 21 December 2026, written from the news before looking at the
 engine's results. For each one, `event` says what a relevant article is about, and `references`
-lists 1 to 4 articles that a news search engine returned for it, with their URL.
+lists 1 to 4 articles that a news search engine returned for it, with their URL. One query is an
+exception: `french riots` was kept because the V0 failed on it.
 
 | Type | What it tests | Example |
 |---|---|---|
@@ -88,3 +111,12 @@ The variants measured to get there, on the same snapshot, every result judged:
   notion of outlet authority.
 - **abstain:** the out-of-window query (`paris 2024 olympics opening ceremony`) still returns
   articles that mention Paris 2024; nothing in the text says they are about the past.
+
+## Limits
+
+- **No human check yet.** Every judgment comes from one LLM.
+- **Small set.** On 39 queries, a gap of 0.03 means nothing; read 0.83 to 0.89 as a clear gain, not
+  as two exact figures.
+- **Tuned and scored on the same queries.** The variant was chosen on the queries that score it, so
+  0.89 is a little optimistic. New queries, written later, would tell by how much.
+- **Relevance only.** The scores do not say whether a better or fresher article was missed.

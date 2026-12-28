@@ -1,7 +1,10 @@
 # searchart
 
 A news search engine over English news from GDELT, 2026-12-12 00:00 to 2026-12-21 17:00 UTC.
-`GET /search?q=` returns the 5 most relevant articles (`&limit=` for more). The design is in [docs/design](docs/design/README.md).
+`GET /search?q=` returns the 5 most relevant articles (`&limit=` for more).
+
+[Setup](#setup) · [How it works](#how-it-works) · [Search](#search) · [Search quality](#search-quality) ·
+[Explore the data](#explore-the-data) · [Design](docs/design/README.md)
 
 > [!IMPORTANT]
 > **To test the engine, you do not need to run the ingestion.** It was already run on these dates,
@@ -36,6 +39,60 @@ make explore               # browse the data in DuckDB
 make test                  # tests
 ```
 
+## How it works
+
+A pipeline builds the search database offline, 15 minutes of news at a time; the API only reads it.
+
+```mermaid
+flowchart TB
+    subgraph offline["Offline: build the data (make build-from-gdelt)"]
+        direction LR
+        G["GDELT<br/>2 datasets"] -->|fetch| B[("<b>bronze</b><br/>raw files")]
+        B -->|"clean,<br/>join"| S[("<b>silver</b><br/>clean articles")]
+        S -->|"group<br/>copies"| O[("<b>gold</b><br/>articles<br/>and stories")]
+        O -->|"index,<br/>embed"| D[("<b>searchart.db</b><br/>text index,<br/>vectors")]
+    end
+    subgraph online["Online: GET /search?q="]
+        direction LR
+        Q["query"] --> F["<b>BM25</b><br/>same words"]
+        Q --> V["<b>Vectors</b><br/>same meaning"]
+        F -->|"first 10"| X["<b>Cross-encoder</b><br/>re-reads the 50<br/>with the query"]
+        V -->|"first 40"| X
+        X --> K["<b>Ranking</b><br/>freshness, story size,<br/>one per story and site"]
+        K --> T["5 articles"]
+    end
+    offline -->|"searchart.db, read-only"| online
+```
+
+### The layers
+
+| Layer | What it holds | Why it exists | 12 to 21 December |
+|---|---|---|---|
+| **bronze** `data/bronze/` | the GDELT files as downloaded, one folder per 15-minute slot | rebuild everything after a code change, without downloading again | 4.0M article lines, 4.3 GB |
+| **silver** `data/silver/` | one row per English article: clean title and URL, with the names cited in its text | one clean schema out of two raw datasets; each slot is independent | 1,087,612 rows |
+| **gold** `data/gold/` | each URL once, with its `cluster_id`: the copies of one dispatch share a story | the final data, ready to load in any search engine | 961,339 articles, 610,689 stories |
+| **searchart.db** | gold, plus a full-text index and one vector per article | what `/search` reads | 961,339 articles, 2.1 GB |
+
+The Release holds gold and `searchart.db`. Bronze and silver are only on the machine that runs the
+pipeline.
+
+### One article, from GDELT to the results
+
+An AP dispatch published by The Gazette on 18 December:
+
+| Step | What happens to it |
+|---|---|
+| bronze | A line of the Article List gives its title, description and site. A line of the GKG, another file, gives the names in its text: *Kazuo Ueda, Toyota Motor…* |
+| silver | The two lines are joined on the cleaned URL. The GKG also gives the exact publication time, 07:43, where the Article List only had 08:01 |
+| gold | Its title is already known from another site: it joins that story, which has 4 copies after this slot and 9 in the end |
+| searchart.db | Its words enter the full-text index, its meaning becomes a vector of 512 numbers |
+| `/search` | `bank of japan raises interest rates` returns it 3rd, and its 8 copies are left out |
+
+The choices behind each block, and what was measured to make them:
+[Sourcing](docs/design/01-sourcing.md) (bronze, silver, gold), [Storage](docs/design/02-storage.md),
+[Retrieval](docs/design/03-retrieval.md), [Ranking](docs/design/04-ranking.md). The
+[overview](docs/design/README.md) has a glossary, the constraints and the possible improvements.
+
 ## Search
 
 `make serve` loads the snapshot (about 10 s, 1.8 GB of RAM for the vectors; the first start also
@@ -64,7 +121,7 @@ site; `source` is the outlet's name, else the site. An empty `q` or a `limit` ou
 422, and gibberish gets no result. The OpenAPI page is on `/docs`. Without the API, from the terminal:
 `uv run searchart search "netflix world cup"` (`--limit 10` for more).
 
-How a search works, in about 250 ms on a laptop:
+A search takes about 250 ms on a laptop:
 1. **Retrieval:** the query goes to the full-text index (any of its words, BM25 ranking) and to the
    vectors (closeness of meaning).
 2. **Re-ranking:** a small cross-encoder (`ms-marco-MiniLM-L-6`, 80 MB, on the CPU, not an LLM)
@@ -79,10 +136,20 @@ precise), remove its `[rerank]` section.
 
 ## Search quality
 
-`make eval` runs 42 queries written from the news of 12 to 21 December, and scores the first 10
-results of each with relevance judgments, by type of query. Precision at 5 is 0.89 on the 39 queries
-that have an answer, against 0.83 without the reranker. The queries, the judgments and how they were
-made are in [eval/](eval/README.md).
+`make eval` runs 42 queries written from the news of 12 to 21 December, and compares the first 10
+results of each with relevance judgments. On the 39 queries that have an answer, **89 % of the first
+5 results are relevant**:
+
+| | Relevant in the first 5 |
+|---|---|
+| BM25 alone | 77 % |
+| Vectors alone | 83 % |
+| Both merged | 83 % |
+| Both, then the cross-encoder (the engine) | **89 %** |
+
+The weak point is the queries that avoid the usual words of an event (65 %). The judgments come from
+an LLM and no human has checked them yet. The method, the scores by type of query and the limits are
+in [eval/](eval/README.md).
 
 ## Rebuild from GDELT
 
