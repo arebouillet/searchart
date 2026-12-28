@@ -1,7 +1,8 @@
 # searchart: rules for coding agents
 
 A news search engine built as a take-home exercise. The statement is in `ENONCE.md`, kept local and
-git-ignored. The design is in `docs/design/`.
+git-ignored. The README is the overview; `docs/` has one page per block
+(how it works, choices, what could be better). Keep them in step with the code.
 The depth goes into the offline data pipeline: sourcing → processing → dedup → enrichment → indexing.
 The online part (`/search`) stays simple, and its quality is measured.
 

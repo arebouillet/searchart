@@ -1,6 +1,39 @@
+[← README](../README.md) · [Setup](00-setup.md) · [Sourcing](01-sourcing.md) · [Storage](02-storage.md) · [Retrieval](03-retrieval.md) · [Ranking](04-ranking.md) · [Evaluation](05-evaluation.md) · **Appendix**
+
 # Appendix
 
-Details for readers who want to dig further. Each block page stays short and links here.
+Details for readers who want to dig further: [glossary](#glossary),
+[one article end to end](#one-article-end-to-end), [sourcing](#sourcing), [storage](#storage).
+
+## Glossary
+
+| Term | Meaning |
+|---|---|
+| Slot, batch | 15 minutes of GDELT files, the unit of processing |
+| bronze, silver, gold | the raw files; the clean articles; the articles grouped into stories |
+| `url_norm` | the normalized article URL, the key of every article |
+| Story | the copies of one dispatch, republished by several sites; they share a `cluster_id` |
+| Full-text index (FTS) | for each word, the articles that contain it. SQLite's is called FTS5 |
+| BM25 | the formula that ranks those articles: rare words weigh more, repetition counts less and less, a word in a short field weighs more |
+| Embedding, vector | a list of numbers that stands for the meaning of a text; close meanings give close numbers |
+| Cosine | how close two vectors are, 1 being the same direction |
+| Cross-encoder, reranker | a small model that reads a query and an article together and scores how well one answers the other |
+| RRF (reciprocal rank fusion) | merges two ranked lists by position, without comparing their scores |
+| HNSW | an approximate vector index: faster, but it misses some results |
+| Recall | the share of the true best results that a search finds |
+| p50, p95 | the time under which 50 %, or 95 %, of the queries answer |
+
+## One article, end to end
+
+An AP dispatch on the Bank of Japan, published by The Gazette on 18 December:
+
+| Step | What happens to it |
+|---|---|
+| bronze | A line of the Article List gives its title, description and site. A line of the GKG, another file, gives the names in its text: *Kazuo Ueda, Toyota Motor…* |
+| silver | The two lines are joined on the cleaned URL. The GKG also gives the exact publication time, 07:43, where the Article List only had 08:01 |
+| gold | Its title is already known from another site: it joins that story, which has 4 copies after this slot and 9 in the end |
+| `searchart.db` | Its words enter the full-text index, its meaning becomes a vector of 512 numbers |
+| `/search` | `bank of japan raises interest rates` returns it 4th, and its 8 copies are left out |
 
 ## Sourcing
 
@@ -43,7 +76,7 @@ on 22 of them: the low end of each range counts those as not relevant, the high 
 | `title` | HTML entities decoded and trimmed; stored as published, without the lowercasing used to compare titles |
 | `names` | from `V2.1AllNames`: character offsets and duplicates removed, joined as text for BM25 |
 | English | Article List rows with `lang` = `en` |
-| Pages that are not articles | dropped as `not_an_article`: a URL with a listing folder (`/tag/`, `/topic/`, `/author/`, `/category/`, `/search/`, `/archive/`…) followed by a short name, a homepage, or a title such as `Tag: …`, `… Archives`, `Search Results`. 46 463 of the 1.13M English lines of 12–21 December |
+| Pages that are not articles | dropped as `not_an_article`: a URL with a listing folder (`/tag/`, `/topic/`, `/author/`, `/category/`, `/search/`, `/archive/`…) followed by a short name, a homepage, or a title such as `Tag: …`, `… Archives`, `Search Results`. 75,157 of the 1.84M English lines of the snapshot, 4 % |
 
 ### GDELT traps
 

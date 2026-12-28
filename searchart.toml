@@ -16,13 +16,13 @@ revision = "6fc8051fab2a1e0ee76689cf08c853792ac285e7"
 repo = "arebouillet/searchart"
 tag = "snapshot-2026-12-28"
 
-# Retrieval and ranking: V0 values, to tune on the evaluation set. See docs/design/03 and 04.
 # A cross-encoder: reads the query with each of the first candidates of both searches and scores
-# them, about 140 ms for 50 on a laptop. Remove this section to search without it.
+# them, about 200 ms for 50 on a laptop. Remove this section to search without it.
 [rerank]
 model = "Xenova/ms-marco-MiniLM-L-6-v2"
 revision = "a09144355adeed5f58c8ed011d209bf8ee5a1fec"
 
+# Retrieval and ranking, explained in docs/03-retrieval.md and docs/04-ranking.md.
 [search]
 candidates = 200          # per search (full text, vectors), before one article per story and per site
 rrf_k = 60                # reciprocal rank fusion: each list gives 1 / (rrf_k + rank)
