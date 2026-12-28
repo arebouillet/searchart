@@ -36,7 +36,7 @@ make build-from-snapshot   # dependencies, then the snapshot already built
 make serve                 # the search API on http://127.0.0.1:8000
 make eval                  # score the search on 42 queries, by type of query
 make explore               # browse the data in DuckDB
-make test                  # tests
+make test                  # unit tests, also run by CI on every pull request
 ```
 
 ## How it works

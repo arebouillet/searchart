@@ -102,6 +102,12 @@ Measured on 42 queries judged by type ([eval](../../eval/README.md)): precision 
 
 ## Improvements, after the V0
 
+- **First, a small frozen gold for regression tests,** the base for improving the engine further. CI
+  runs the unit tests only, and `make eval` needs the full 2 GB database. A few thousand articles
+  (those already judged, plus random ones as noise), published with the Release, would let CI load
+  them with the real code and models, run the evaluation on every pull request and fail when a score
+  drops. Finding an article among a few thousand is easier than among 961,339, so it would catch
+  regressions, not replace `make eval`.
 - **Live ingestion:** run `ingest_slot` from a 15-minute DAG, retrying a missing GKG file for up to
   an hour.
 - **Same story, other headline:** group near-duplicate titles and descriptions too, confirmed by
