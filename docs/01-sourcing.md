@@ -1,4 +1,4 @@
-[← README](../README.md) · [Setup](00-setup.md) · **Sourcing** · [Storage](02-storage.md) · [Retrieval](03-retrieval.md) · [Ranking](04-ranking.md) · [Evaluation](05-evaluation.md) · [Appendix](appendix.md)
+[← README](../README.md) · [Setup](setup.md) · [Usage](usage.md) · **Sourcing** · [Storage](02-storage.md) · [Retrieval](03-retrieval.md) · [Ranking](04-ranking.md) · [Evaluation](05-evaluation.md) · [Appendix](appendix.md)
 
 # 1. Sourcing
 

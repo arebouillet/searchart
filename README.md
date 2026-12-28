@@ -43,10 +43,10 @@ curl 'http://127.0.0.1:8000/search?q=netflix+world+cup'
 }
 ```
 
-(4 more results in the real answer; `&limit=10` asks for more.)
+(4 more results in the real answer.) Or search in the browser, on http://127.0.0.1:8000/docs.
 
-`make` alone lists every command. [Setup](docs/00-setup.md) covers the rest: exploring the data in DuckDB, running the
-whole pipeline yourself, using other dates.
+[Usage](docs/usage.md) shows the ways to search, with screenshots, and what to type. [Setup](docs/setup.md) covers the rest:
+exploring the data in DuckDB, running the whole pipeline yourself, using other dates. `make` alone lists every command.
 
 ## How it works
 
@@ -131,7 +131,8 @@ From the most general to the most precise:
 
 | Page | What you find there |
 |---|---|
-| [Setup](docs/00-setup.md) | install, search, explore the data, rebuild it |
+| [Setup](docs/setup.md) | install, get the data, explore it, rebuild it |
+| [Usage](docs/usage.md) | how to search, with screenshots, and what to expect |
 | [1. Sourcing](docs/01-sourcing.md) | GDELT, bronze, silver, gold, how copies are grouped |
 | [2. Storage](docs/02-storage.md) | the SQLite file, the word index, the vectors |
 | [3. Retrieval](docs/03-retrieval.md) | keyword and meaning search, and how they are combined |

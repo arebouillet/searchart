@@ -1,8 +1,8 @@
-[← README](../README.md) · **Setup** · [Sourcing](01-sourcing.md) · [Storage](02-storage.md) · [Retrieval](03-retrieval.md) · [Ranking](04-ranking.md) · [Evaluation](05-evaluation.md) · [Appendix](appendix.md)
+[← README](../README.md) · **Setup** · [Usage](usage.md) · [Sourcing](01-sourcing.md) · [Storage](02-storage.md) · [Retrieval](03-retrieval.md) · [Ranking](04-ranking.md) · [Evaluation](05-evaluation.md) · [Appendix](appendix.md)
 
-# Setup, data and exploration
+# Setup
 
-From a fresh clone to a search, then to the data behind it.
+> From a fresh clone to a running engine, then to the data behind it.
 
 ## 1. Requirements
 
@@ -23,31 +23,14 @@ wrote, so you can switch from one to the other.
 | Dates | 2026-12-12 00:00 to 2026-12-28 14:00 UTC | `[window]` in `searchart.toml` |
 | Cost | 1.7 GB to download | 6.9 GB to download for these dates, then about 12 minutes of processing |
 
-## 3. Search
+## 3. Start the search
 
 ```sh
 make serve
 ```
 
 It loads the vectors (about 15 s; the first start also downloads the models), then answers on
-`http://127.0.0.1:8000`:
-
-```sh
-curl 'http://127.0.0.1:8000/search?q=netflix+world+cup'
-```
-
-| Parameter | Meaning |
-|---|---|
-| `q` | the free-text query; empty or missing: 422 |
-| `limit` | how many results, 1 to 50, 5 by default |
-
-Each result has a `title`, a `url`, a `source` (the outlet's name, else its site) and a
-`published_at`. Gibberish gets an empty list. The OpenAPI page is on `/docs`.
-
-Without the API: `uv run searchart search "netflix world cup" --limit 10`.
-
-Every setting of the search is in `searchart.toml`. For example, removing its `[rerank]` section
-turns the cross-encoder off: faster (about 100 ms instead of 300), less precise.
+`http://127.0.0.1:8000`. How to search, in the browser, the terminal or a program: [Usage](usage.md).
 
 ## 4. Check it
 
