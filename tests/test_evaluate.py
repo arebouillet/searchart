@@ -45,8 +45,8 @@ def test_a_query_with_fewer_results_than_k_is_not_rewarded():
     assert evaluate(queries, search, no_story, judgments)["by_type"]["keywords"]["p@5"] == pytest.approx(1 / 5)
 
 
-def test_arthur_s_judgment_wins_over_claude_s_whatever_the_order():
-    rows = [{"query_id": "q1", "url": "https://www.site.com/a/", "relevant": False, "by": "arthur"},
+def test_a_human_judgment_wins_over_a_model_s_whatever_the_order():
+    rows = [{"query_id": "q1", "url": "https://www.site.com/a/", "relevant": False, "by": "human"},
             {"query_id": "q1", "url": "https://site.com/a", "relevant": True, "by": "claude"}]
 
     assert judgment_map(rows) == {("q1", "site.com/a"): False}

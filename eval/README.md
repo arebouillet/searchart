@@ -32,7 +32,7 @@ lists 1 to 4 articles that a news search engine returned for it, with their URL.
 
 `make eval` writes the results without a judgment to `data/eval/unjudged.jsonl`. Each one is
 judged relevant or not, from its title, description, source and date, against the query's `event`,
-then added to `judgments.jsonl` with who judged it (`by`). Arthur's judgment wins over a model's.
+then added to `judgments.jsonl` with who judged it (`by`). A human judgment wins over a model's.
 
 - keywords, question, paraphrase: relevant if the article is about that event, or a direct
   development of it. The same kind of event elsewhere or at another time is not relevant.
@@ -46,7 +46,7 @@ then added to `judgments.jsonl` with who judged it (`by`). Arthur's judgment win
 1 606 results are judged, all by Claude Sonnet (`by: claude-sonnet`), blind to the variant that
 found them, in batches pooled from every variant measured. They are not checked by a human yet:
 judges disagree on borderline cases (a roundup that leads with another country, a preview written
-before the event), and a judgment `by: arthur` overrides them.
+before the event), and a judgment `by: human` overrides them.
 
 ## Results
 

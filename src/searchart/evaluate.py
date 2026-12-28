@@ -10,12 +10,12 @@ TYPES = ["keywords", "entity", "question", "paraphrase", "broad", "abstain"]
 
 
 def judgment_map(rows: Iterable[dict]) -> dict[tuple[str, str], bool]:
-    """(query id, normalized URL) → relevant. Arthur's judgment wins over a model's, whatever the order."""
+    """(query id, normalized URL) → relevant. A human judgment wins over a model's, whatever the order."""
     judged: dict[tuple[str, str], tuple[bool, bool]] = {}
     for row in rows:
-        key, by_arthur = (row["query_id"], url_norm(row["url"])), row.get("by") == "arthur"
-        if by_arthur or not judged.get(key, (False, False))[1]:
-            judged[key] = (bool(row["relevant"]), by_arthur)
+        key, by_human = (row["query_id"], url_norm(row["url"])), row.get("by") == "human"
+        if by_human or not judged.get(key, (False, False))[1]:
+            judged[key] = (bool(row["relevant"]), by_human)
     return {key: relevant for key, (relevant, _) in judged.items()}
 
 
