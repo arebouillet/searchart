@@ -8,7 +8,7 @@
 CREATE OR REPLACE VIEW gold AS SELECT * FROM 'data/gold/*.parquet';
 
 -- The search database, one SQLite file. Every table but the full-text index
--- docs_fts, an SQLite FTS5 table that DuckDB cannot read: query it with sqlite3 (see the README).
+-- docs_fts, an SQLite FTS5 table that DuckDB cannot read: query it with sqlite3 (see docs/setup.md).
 CREATE OR REPLACE VIEW docs AS
     SELECT * REPLACE (published_at::TIMESTAMPTZ AS published_at, first_seen_at::TIMESTAMPTZ AS first_seen_at)
     FROM sqlite_scan('data/searchart.db', 'docs');

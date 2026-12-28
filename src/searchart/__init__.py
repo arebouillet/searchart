@@ -183,7 +183,7 @@ def _search(cfg: Config, query: str, limit: int) -> None:
 def _eval(cfg: Config, overrides: list[str]) -> None:
     import dataclasses
 
-    from searchart.evaluate import evaluate, format_table, judgment_map, parse_overrides
+    from searchart.evaluate import LEGEND, evaluate, format_table, judgment_map, parse_overrides
     from searchart.silver import url_norm
 
     began = datetime.now(UTC)
@@ -193,11 +193,7 @@ def _eval(cfg: Config, overrides: list[str]) -> None:
     judged = Path("eval/judgments.jsonl")
     judgments = judgment_map(json.loads(line) for line in judged.read_text().splitlines()) if judged.exists() else {}
 
-    def story_of(url_norm: str) -> str | None:
-        row = engine.con.execute("SELECT cluster_id FROM docs WHERE url_norm = ?", (url_norm,)).fetchone()
-        return row[0] if row else None
-
-    report = evaluate(queries, engine.search, story_of, judgments)
+    report = evaluate(queries, engine.search, judgments)
     for item in report["unjudged"]:  # the judge reads the description too
         row = engine.con.execute("SELECT description FROM docs WHERE url_norm = ?", (url_norm(item["url"]),)).fetchone()
         item["description"] = row[0] if row else None
@@ -206,7 +202,7 @@ def _eval(cfg: Config, overrides: list[str]) -> None:
     todo.write_text("".join(json.dumps(item, ensure_ascii=False) + "\n" for item in report["unjudged"]))
     report["settings"] = dataclasses.asdict(settings)
     path = _write_report(cfg.data_dir, "eval", began, report)
-    print(f"\n{format_table(report)}\n")
+    print(f"\n{format_table(report)}\n\n{LEGEND}\n")
     log = logging.getLogger("searchart.eval")
     if report["unjudged"]:
         log.info("%d results not judged yet, counted as not relevant: %s", len(report["unjudged"]), todo)
