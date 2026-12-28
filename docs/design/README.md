@@ -109,6 +109,10 @@ queries, and 0.86 on 14 new ones never used for tuning.
   them with the real code and models, run the evaluation on every pull request and fail when a score
   drops. Finding an article among a few thousand is easier than among 1.5 million, so it would catch
   regressions, not replace `make eval`.
+- **Measure freshness:** precision at 5 only says whether a result is about the right event, not
+  whether a newer article was missed. A separate score, the median age of the relevant results in
+  the top 5 against that of all the relevant articles already judged for the query, would tell if
+  the freshness bonus does its job. It needs no new judgment.
 - **Live ingestion:** run `ingest_slot` from a 15-minute DAG, retrying a missing GKG file for up to
   an hour.
 - **Same story, other headline:** group near-duplicate titles and descriptions too, confirmed by
