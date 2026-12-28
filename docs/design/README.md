@@ -11,8 +11,8 @@ depth goes into the offline data pipeline: collecting, cleaning, grouping copies
 | Ranking | [04-ranking.md](04-ranking.md) |
 | Measurements and details | [appendix.md](appendix.md) |
 
-Everything in these pages is decided, except the [open points](#open-points), to close while
-building the V0.
+Everything in these pages is decided. The search settings and the reranker were chosen on an
+evaluation set of 42 queries ([eval](../../eval/README.md)).
 
 ## Glossary
 
@@ -29,13 +29,16 @@ building the V0.
   word counts with a ceiling, and a word in a short field weighs more than in a long one. FTS5
   finds, BM25 ranks.
 - **Embedding:** a vector that represents the meaning of a text; texts on the same topic are close.
+- **Cross-encoder (reranker):** a small model that reads a query and one article together and scores
+  how well the article answers it. Precise but slow, so it only re-reads the first candidates.
 - **ANN index (HNSW):** a structure that finds close vectors fast, but approximately.
 - **Recall:** the share of the true best results that a search finds.
 - **p95:** the time under which 95 % of the queries answer.
 
 ## What the engine does
 
-One endpoint, `GET /search?q=<free text>`, returns the 5 most relevant articles of the snapshot.
+One endpoint, `GET /search?q=<free text>`, returns the 5 most relevant articles of the snapshot;
+`&limit=` asks for 1 to 50.
 
 ```json
 {
@@ -48,15 +51,16 @@ One endpoint, `GET /search?q=<free text>`, returns the 5 most relevant articles 
 
 - 4 fields per result: `title`, `url`, `source` (the outlet name, else its domain) and
   `published_at`. More may come later.
-- Served with FastAPI. Latency is measured and reported, not a target: the measured search takes
-  under 0.1 s ([Storage](02-storage.md#read-path-what-storage-gives-retrieval)).
+- Served with FastAPI. Latency is measured and reported, not a target: about 0.25 s a search on a
+  laptop, 0.14 s of it re-ranking ([Ranking](04-ranking.md#steps)).
 
 ## Constraints
 
-- **One week of English news, 2026-12-12 to 2026-12-18 UTC,** taken once and replayed as GDELT's
+- **English news from 2026-12-12 00:00 to 2026-12-21 17:00 UTC,** taken once and replayed as GDELT's
   15-minute batches, the way a production pipeline would consume them. The repo README states the
   range and what production would change: depth of history, freshness, volume.
-- **No LLM at query time.** The MVP has no LLM step at all. An offline one (a one-sentence topic per
+- **No LLM at query time.** The MVP has no LLM step at all; the reranker is a 22M-parameter
+  cross-encoder. An offline one (a one-sentence topic per
   story) is left out; if added, it runs behind a cost cap, a content-addressed cache and a dry-run,
   and its prompt version goes into the snapshot.
 - **Local and embedded.** The snapshot ships as GitHub Release assets under 2 GiB each, with their
@@ -98,16 +102,15 @@ flowchart LR
 - **Observability.** Every run writes a report: files, rows kept and dropped by reason, join rate,
   share of copies.
 
-## Open points
+## What the evaluation decided
 
-The V0 runs end to end with first values for every setting. What is left is measured on the
-evaluation set:
-1. **Evaluation set:** about 50 searches, judged blind, scored by kind of query
-   ([Retrieval § 5](03-retrieval.md#5-evaluation)).
-2. **Search settings:** the BM25 field weights, the minimum similarity, the two boost weights and
-   the freshness half-life ([Retrieval § 2](03-retrieval.md#2-merging-reciprocal-rank-fusion-rrf),
-   [Ranking](04-ranking.md)).
-3. **Embedding model:** measure 2 or 3 small local models ([Retrieval § 3](03-retrieval.md#3-embedding-model)).
+Measured on 42 queries judged by type ([eval](../../eval/README.md)): precision at 5 went from 0.82
+(the V0) to 0.89.
+1. **Listing pages out, in silver:** tag, author and archive pages ranked high on people and
+   companies; dropping them took those queries from 0.78 to 0.85.
+2. **Abstention:** gibberish gets no result ([Retrieval § 1](03-retrieval.md#1-two-searches-one-list)).
+3. **A reranker over both searches:** 0.83 to 0.89 ([Ranking](04-ranking.md#steps)).
+4. **The V0 weights stay:** other values move the score by 0.03 at most, the size of the noise.
 
 ## Improvements, after the V0
 
@@ -121,5 +124,8 @@ evaluation set:
 - **Code version:** record a hash of `silver.py` and `gold.py` in `state.db` and in a `code_version`
   column, and rebuild silver and gold by themselves when it changes. A hash of the code, not the git
   commit: a squash merge changes the commit, not the code.
-- **Listing pages:** a URL seen on 3 days or more (20 846 in the week) is mostly an author, home or
-  listing page, not an article: flag it and leave it out of search.
+- **Outlet authority:** the articles a news search engine puts first (BBC, Reuters, Al Jazeera)
+  reach our top 10 for 1 query in 20 (`reference@10`): the engine knows nothing of the outlet. A
+  score per outlet, built in the pipeline, would weigh them.
+- **A stronger reranker or encoder:** `bge-reranker-base` gains a few points on paraphrases for
+  650 ms a search; a transformer encoder (`bge-small-en-v1.5`) needs 2 hours of CPU per build.

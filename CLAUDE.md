@@ -15,10 +15,10 @@ The online part (`/search`) stays simple, and its quality is measured.
 
 ## Two ways to get the data
 
-- **`make build-from-snapshot`** (0.9 GB): downloads the week already built, published as a
+- **`make build-from-snapshot`** (1.1 GB): downloads the snapshot already built, published as a
   GitHub Release, and unpacks it into `data/`. This is the way to test the engine: the ingestion
   was already run, nobody needs to run it again.
-- **`make build-from-gdelt`** (3.3 GB a week, then about 4 minutes of processing): downloads the
+- **`make build-from-gdelt`** (4.3 GB for the snapshot's dates, then about 7 minutes of processing): downloads the
   raw GDELT files and runs the whole pipeline (fetch, process, load) on the dates of
   `searchart.toml`. Only to see the pipeline run, or to build other dates.
 - Each one first deletes what the other wrote in `data/`. Both must keep working.
@@ -34,7 +34,7 @@ The online part (`/search`) stays simple, and its quality is measured.
 
 ## Scope
 
-- One-shot snapshot of one week of English news, no continuous ingestion. The README states the
+- One-shot snapshot of English news, 12 to 21 December 2026, no continuous ingestion. The README states the
   date range and what a production version would change (depth of history, freshness, volume).
 - No LLM at query time. An LLM may run offline during enrichment, behind a cost cap checked before
   any call, a content-addressed cache and a dry-run mode that estimates the cost without spending.

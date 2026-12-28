@@ -43,6 +43,7 @@ on 22 of them: the low end of each range counts those as not relevant, the high 
 | `title` | HTML entities decoded and trimmed; stored as published, without the lowercasing used to compare titles |
 | `names` | from `V2.1AllNames`: character offsets and duplicates removed, joined as text for BM25 |
 | English | Article List rows with `lang` = `en` |
+| Pages that are not articles | dropped as `not_an_article`: a URL with a listing folder (`/tag/`, `/topic/`, `/author/`, `/category/`, `/search/`, `/archive/`…) followed by a short name, a homepage, or a title such as `Tag: …`, `… Archives`, `Search Results`. 46 463 of the 1.13M English lines of 12–21 December |
 
 ### GDELT traps
 
