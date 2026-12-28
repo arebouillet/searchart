@@ -11,19 +11,20 @@ Code: `src/searchart/evaluate.py`. Data: `eval/queries.jsonl` and `eval/judgment
 ```mermaid
 flowchart LR
     N["real news"] -->|"written first"| Q["<b>queries.jsonl</b><br/>57 queries,<br/>6 types"]
-    Q --> E["the engine,<br/>one variant"]
+    Q --> E["one version<br/>of the engine"]
     E --> R["first 10 results<br/>of each query"]
     R -->|"not judged yet"| J["<b>judge</b><br/>relevant or not?"]
     J --> G["<b>judgments.jsonl</b><br/>2,306 answers"]
     R --> M["<b>scores</b><br/>by type of query"]
     G --> M
-    M -->|"try another<br/>variant"| E
+    M -->|"change one thing,<br/>try again"| E
 ```
 
 1. **Write the queries** from the news, not from what the engine returns.
-2. **Run a variant** and take its first 10 results.
-3. **Judge the new results,** without knowing which variant found them. Each answer is kept for the
-   next variants.
+2. **Run one version of the engine** and take its first 10 results. To know what a step brings, we compare versions that
+   differ by one thing: without the vectors, without the cross-encoder, with another weight…
+3. **Judge the new results,** without knowing which version found them. Each answer is kept for the
+   next versions.
 4. **Score by type of query:** an average hides a type that fails.
 5. **Keep a change only if it gains more than the noise.** A rule of thumb here: under about 3 points, it may be
    chance.
@@ -80,10 +81,10 @@ From 0 (worst) to 1 (best). A missing or unjudged result counts as not relevant.
 
 ### What each step brings
 
-Same database, same 53 queries. The engine's row comes from `make eval`; the others were run once, with a script
+The engine was run with some of its steps removed, on the same database and the same 53 queries. The engine's row comes from `make eval`; the others were run once, with a script
 that is not in the repo:
 
-| Variant | p@5 | p@10 | p@5 on paraphrases |
+| Version of the engine | p@5 | p@10 | p@5 on paraphrases |
 |---|--:|--:|--:|
 | BM25 alone | 0.72 | 0.71 | 0.27 |
 | Vectors alone | 0.75 | 0.75 | 0.42 |
@@ -98,8 +99,7 @@ hybrid: the word index brings the exact words, and tells gibberish.
 ## Choices
 
 - **Judgments by an LLM, blind.** 2,306 results are too many to read by hand for a first version. Claude Sonnet
-  judged them against the event of the query, from their title, description, source and date, without the name of the
-  variant. 6 were then
+  judged them against the event of the query, from their title, description, source and date, without knowing which version found them. 6 were then
   corrected by Claude Opus: they were about a second landslide in Peru, not the one of the query.
 - **Relevant or not, no grades.** Simple rules leave less room for disagreement:
   - keywords, question, paraphrase: the article is about that event, or a direct development of it. The same

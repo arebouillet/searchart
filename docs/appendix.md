@@ -39,7 +39,7 @@ An AP dispatch on the Bank of Japan, published by The Gazette on 18 December:
 
 ### Comparison of the two datasets
 
-Measured on 2026-12-18, 30 searches, top 5 per search, so 150 results per variant. 428 distinct
+Measured on 2026-12-18, 30 searches, top 5 per search, so 150 results per row and dataset below. 428 distinct
 articles judged by Claude Haiku and Claude Sonnet, blind to the dataset. They disagree or are unsure
 on 22 of them: the low end of each range counts those as not relevant, the high end as relevant.
 

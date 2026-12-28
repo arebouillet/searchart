@@ -38,17 +38,27 @@ already in the results.
 
 ## Choices
 
-- **A cross-encoder over both searches.** This is the step that helps most (share of relevant results in the
-  first 5, on [53 queries](05-evaluation.md)):
+- **A cross-encoder over both searches.** This is the step that helps most. Out of the 5 articles shown, how many are
+  relevant, without and with it, on [53 test queries](05-evaluation.md):
 
-  | Type of query | Without | ✅ **With** |
-  |---|--:|--:|
-  | keywords | 82 % | **88 %** |
-  | entity | 80 % | **98 %** |
-  | question | 95 % | **98 %** |
-  | paraphrase | 53 % | **60 %** |
-  | broad | 85 % | **90 %** |
-  | **all** | **78 %** | **87 %** |
+  | Type of query | Example | Without | ✅ **With** |
+  |---|---|--:|--:|
+  | **entity**: a name | `howard lutnick` | 80 % | **98 %** |
+  | **keywords**: a few words | `french riots` | 82 % | **88 %** |
+  | **question** | `who won the mls cup?` | 95 % | **98 %** |
+  | **broad**: a theme | `russia ukraine war` | 85 % | **90 %** |
+  | **paraphrase**: other words than the article's | `senators grill cabinet official over advanced chips reaching beijing` | 53 % | **60 %** |
+  | **All** | | **78 %** | **87 %** |
+
+  **What it changes for `howard lutnick`:** the first 3 results, without and with it.
+
+  | | Without | ✅ **With** |
+  |--:|---|---|
+  | 1 | Howard Lutnick had a rough week before Congress. What did his testimony reveal? | Analysis: Howard Lutnick shifts from brash New York financier to victim during Senate testimony |
+  | 2 | ❌ Howard Lutnick (@howardlutnick), *a profile page* | Howard Lutnick had a rough week before Congress. What did his testimony reveal? |
+  | 3 | ❌ Howard Lutnick – PolitiFact, *a profile page* | Howard Lutnick gives Nvidia stock investors a reason to cheer |
+
+  It is not always right: it improves 20 queries of the 53, changes nothing for 27 and makes 6 worse.
 
   It costs about 200 ms: a search takes 300 ms instead of 100. Remove `[rerank]` from `searchart.toml` to turn it
   off.
