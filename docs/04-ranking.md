@@ -65,7 +65,11 @@ already in the results.
   The bonus could depend on the query.
 - **Dates in the future:** 127 articles are dated after the end of the snapshot, up to 2028, and get the full
   freshness bonus. Sourcing should fall back on the time GDELT saw them.
-- **Outlet authority:** the engine does not know that the BBC or Reuters carry more weight than a local site.
-  A score per outlet, built in the pipeline, would let the ranking use it.
+- **Outlet authority:** today Reuters and an unknown local site weigh the same. A score per outlet, built in the
+  pipeline, would be one more boost in the formula. It could come from a public list of popular sites, or from our
+  own data: an outlet that others often republish is probably an original source.
+- **A fake-news filter:** push down or remove unreliable articles. Two signals to start with: a public list of
+  unreliable sites, and whether independent outlets report the same event. A title and a description are not enough to
+  tell what is true, so it should lower a score or show a warning before it removes anything.
 - **A larger cross-encoder:** in an early trial, `bge-reranker-base` (1 GB) helped mostly on paraphrases,
   for 650 ms a search.

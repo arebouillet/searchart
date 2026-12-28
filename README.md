@@ -122,7 +122,9 @@ LLM that no human has checked yet. [How it is measured](docs/05-evaluation.md).
 1. **Protect the quality:** a small frozen database, so that CI measures the search on every pull request
    ([Evaluation](docs/05-evaluation.md#what-could-be-better)).
 2. **Understand paraphrases:** a stronger embedding model ([Retrieval](docs/03-retrieval.md#what-could-be-better)).
-3. **Know the outlets:** give more weight to those with authority ([Ranking](docs/04-ranking.md#what-could-be-better)).
+3. **Favor trusted outlets:** today Reuters and an unknown local site weigh the same. A score per outlet would put the
+   better-known source first when two articles are equally relevant, and could later help filter out fake news
+   ([Ranking](docs/04-ranking.md#what-could-be-better)).
 4. **Go live,** as the note above describes
    ([Sourcing](docs/01-sourcing.md#what-could-be-better), [Storage](docs/02-storage.md#what-could-be-better)).
 
