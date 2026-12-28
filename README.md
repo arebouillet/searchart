@@ -1,6 +1,6 @@
 # searchart
 
-A news search engine over English news from GDELT, 2026-12-12 00:00 to 2026-12-21 17:00 UTC.
+A news search engine over English news from GDELT, 2026-12-12 00:00 to 2026-12-28 14:00 UTC.
 `GET /search?q=` returns the 5 most relevant articles (`&limit=` for more).
 
 [Setup](#setup) · [How it works](#how-it-works) · [Search](#search) · [Search quality](#search-quality) ·
@@ -8,7 +8,7 @@ A news search engine over English news from GDELT, 2026-12-12 00:00 to 2026-12-2
 
 > [!IMPORTANT]
 > **To test the engine, you do not need to run the ingestion.** It was already run on these dates,
-> and the result is published as a GitHub Release: `make build-from-snapshot` downloads it (1.1 GB).
+> and the result is published as a GitHub Release: `make build-from-snapshot` downloads it (1.7 GB).
 > `make build-from-gdelt` reruns the whole pipeline instead, to see it work or to build other
 > dates.
 
@@ -18,10 +18,10 @@ A news search engine over English news from GDELT, 2026-12-12 00:00 to 2026-12-2
 |---|---|---|
 | For | testing the engine: **start here** | seeing the pipeline run, or other dates |
 | What it does | downloads the snapshot already built, checks it against `SHA256SUMS`, unpacks it | downloads the raw GDELT files, then runs the whole pipeline: silver, gold, `searchart.db` |
-| Dates | 2026-12-12 00:00 to 2026-12-21 17:00 UTC | the `[window]` in `searchart.toml` |
-| Cost | 1.1 GB to download | 4.3 GB to download for these dates, then about 7 minutes of processing |
+| Dates | 2026-12-12 00:00 to 2026-12-28 14:00 UTC | the `[window]` in `searchart.toml` |
+| Cost | 1.7 GB to download | 6.9 GB to download for these dates, then about 12 minutes of processing |
 
-Both write the same thing into `data/`: `searchart.db`, the search database (2.1 GB), and `gold/`,
+Both write the same thing into `data/`: `searchart.db`, the search database (3.5 GB), and `gold/`,
 the processed articles. Each one first deletes what the other wrote, so you can switch from one to
 the other.
 
@@ -34,7 +34,7 @@ Requires [uv](https://docs.astral.sh/uv/) and Python 3.14; `make explore` also n
 make                       # lists the commands
 make build-from-snapshot   # dependencies, then the snapshot already built
 make serve                 # the search API on http://127.0.0.1:8000
-make eval                  # score the search on 42 queries, by type of query
+make eval                  # score the search on 57 queries, by type of query
 make explore               # browse the data in DuckDB
 make test                  # unit tests, also run by CI on every pull request
 ```
@@ -66,12 +66,12 @@ flowchart TB
 
 ### The layers
 
-| Layer | What it holds | Why it exists | 12 to 21 December |
+| Layer | What it holds | Why it exists | 12 to 28 December |
 |---|---|---|---|
-| **bronze** `data/bronze/` | the GDELT files as downloaded, one folder per 15-minute slot | rebuild everything after a code change, without downloading again | 4.0M article lines, 4.3 GB |
-| **silver** `data/silver/` | one row per English article: clean title and URL, with the names cited in its text | one clean schema out of two raw datasets; each slot is independent | 1,087,612 rows |
-| **gold** `data/gold/` | each URL once, with its `cluster_id`: the copies of one dispatch share a story | the final data, ready to load in any search engine | 961,339 articles, 610,689 stories |
-| **searchart.db** | gold, plus a full-text index and one vector per article | what `/search` reads | 961,339 articles, 2.1 GB |
+| **bronze** `data/bronze/` | the GDELT files as downloaded, one folder per 15-minute slot | rebuild everything after a code change, without downloading again | 6.5M article lines, 6.9 GB |
+| **silver** `data/silver/` | one row per English article: clean title and URL, with the names cited in its text | one clean schema out of two raw datasets; each slot is independent | 1,766,239 rows |
+| **gold** `data/gold/` | each URL once, with its `cluster_id`: the copies of one dispatch share a story | the final data, ready to load in any search engine | 1,515,078 articles, 941,426 stories |
+| **searchart.db** | gold, plus a full-text index and one vector per article | what `/search` reads | 1,515,078 articles, 3.5 GB |
 
 The Release holds gold and `searchart.db`. Bronze and silver are only on the machine that runs the
 pipeline.
@@ -86,7 +86,7 @@ An AP dispatch published by The Gazette on 18 December:
 | silver | The two lines are joined on the cleaned URL. The GKG also gives the exact publication time, 07:43, where the Article List only had 08:01 |
 | gold | Its title is already known from another site: it joins that story, which has 4 copies after this slot and 9 in the end |
 | searchart.db | Its words enter the full-text index, its meaning becomes a vector of 512 numbers |
-| `/search` | `bank of japan raises interest rates` returns it 3rd, and its 8 copies are left out |
+| `/search` | `bank of japan raises interest rates` returns it 4th, and its 8 copies are left out |
 
 The choices behind each block, and what was measured to make them:
 [Sourcing](docs/design/01-sourcing.md) (bronze, silver, gold), [Storage](docs/design/02-storage.md),
@@ -95,7 +95,7 @@ The choices behind each block, and what was measured to make them:
 
 ## Search
 
-`make serve` loads the snapshot (about 10 s, 1.8 GB of RAM for the vectors; the first start also
+`make serve` loads the snapshot (about 15 s, 3 GB of RAM for the vectors and up to 6 GB in all; the first start also
 downloads the 80 MB reranker), then answers `GET /search?q=`:
 
 ```sh
@@ -107,10 +107,10 @@ curl 'http://127.0.0.1:8000/search?q=netflix+world+cup'
   "query": "netflix world cup",
   "results": [
     {
-      "title": "US lawmakers press FIFA for details on Netflix World Cup deal",
-      "url": "https://www.asiaone.com:443/world/us-lawmakers-press-fifa-details-netflix-world-cup-deal",
-      "source": "AsiaOne",
-      "published_at": "2026-12-19T07:56:00Z"
+      "title": "Netflix secures FIFA World Cup 2030 and 2034 rights in nearly USD 4 billion deal",
+      "url": "http://www.greekherald.com/news/279510716/netflix-secures-fifa-world-cup-2030-and-2034-rights-in-nearly-usd-4-billion-deal",
+      "source": "Greek Herald",
+      "published_at": "2026-12-18T07:46:00Z"
     }
   ]
 }
@@ -121,7 +121,7 @@ site; `source` is the outlet's name, else the site. An empty `q` or a `limit` ou
 422, and gibberish gets no result. The OpenAPI page is on `/docs`. Without the API, from the terminal:
 `uv run searchart search "netflix world cup"` (`--limit 10` for more).
 
-A search takes about 250 ms on a laptop:
+A search takes about 300 ms on a laptop:
 1. **Retrieval:** the query goes to the full-text index (any of its words, BM25 ranking) and to the
    vectors (closeness of meaning).
 2. **Re-ranking:** a small cross-encoder (`ms-marco-MiniLM-L-6`, 80 MB, on the CPU, not an LLM)
@@ -131,30 +131,31 @@ A search takes about 250 ms on a laptop:
    site.
 
 The details are in [Retrieval](docs/design/03-retrieval.md) and [Ranking](docs/design/04-ranking.md);
-every setting is in `searchart.toml`. To search without the reranker (110 ms, a little less
+every setting is in `searchart.toml`. To search without the reranker (about 100 ms, a little less
 precise), remove its `[rerank]` section.
 
 ## Search quality
 
-`make eval` runs 42 queries written from the news of 12 to 21 December, and compares the first 10
-results of each with relevance judgments. On the 39 queries that have an answer, **89 % of the first
+`make eval` runs 57 queries written from the news of 12 to 28 December, and compares the first 10
+results of each with relevance judgments. On the 53 queries that have an answer, **87 % of the first
 5 results are relevant**:
 
-| | Relevant in the first 5 |
+| Queries | Relevant in the first 5 |
 |---|---|
-| BM25 alone | 77 % |
-| Vectors alone | 83 % |
-| Both merged | 83 % |
-| Both, then the cross-encoder (the engine) | **89 %** |
+| 39 used to choose the settings | 88 % |
+| 14 written afterwards, never used for tuning | 86 % |
 
-The weak point is the queries that avoid the usual words of an event (65 %). The judgments come from
+The cross-encoder is what helps most: measured on the snapshot of 12 to 21 December, BM25 alone gets
+77 %, vectors alone 83 %, both merged 83 %, and both followed by the cross-encoder 89 %.
+
+The weak point is the queries that avoid the usual words of an event (62 %). The judgments come from
 an LLM and no human has checked them yet. The method, the scores by type of query and the limits are
 in [eval/](eval/README.md).
 
 ## Rebuild from GDELT
 
 > [!WARNING]
-> Not needed to test the engine. These dates mean 4.3 GB downloaded from GDELT, then about 7
+> Not needed to test the engine. These dates mean 6.9 GB downloaded from GDELT, then about 12
 > minutes of processing.
 
 1. Set the dates in `searchart.toml` (`[window]`, UTC, in slots of 15 minutes).
@@ -166,11 +167,11 @@ It runs three steps, each of which can also run on its own with `uv run searchar
 rebuilds: GDELT files never change, so a rebuild downloads only the dates it lacks.
 
 To add dates, move the end of `[window]` and run the three steps without deleting anything: only
-the new slots are fetched, processed and loaded. That is how 19 to 21 December were added to the
-first week (260 slots, about 1 minute).
+the new slots are fetched, processed and loaded. That is how 21 to 28 December were added to the
+first ten days (660 slots, about 5 minutes of processing).
 
 > [!NOTE]
-> **Not how a production pipeline would run.** Building ten days once on a laptop and shipping them
+> **Not how a production pipeline would run.** Building two weeks once on a laptop and shipping them
 > as a file is a choice made to make the engine easy to test. In production, ingestion would run
 > every 15 minutes as a scheduled job (one task per slot: the code already works slot by slot), the
 > raw files would live in object storage, the search index would be a served database fed batch by

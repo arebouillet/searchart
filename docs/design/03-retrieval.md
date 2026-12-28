@@ -41,7 +41,7 @@ the noise on 39 queries: the V0 values stay.
 ## 3. Embedding model
 
 - Small and local: the same model embeds the documents offline and the query at search time.
-- `potion-retrieval-32M`, a static model (an average of word vectors), embeds the 961k articles in
+- `potion-retrieval-32M`, a static model (an average of word vectors), embedded the 961k articles of 12 to 21 December in
   under 3 minutes on a laptop CPU. `bge-small-en-v1.5`, a transformer, took 2 h 10 min for the same
   work; it was not measured end to end, the reranker having closed most of the gap.
 - Stored as int8, 512 dimensions: the snapshot stays under 2 GiB per Release asset.
@@ -58,8 +58,8 @@ articles with the most, and the rarest, of the words.
 
 ## 5. Evaluation
 
-42 queries on the news of 12 to 21 December, judged by type of query: see [eval/](../../eval/README.md).
-Precision at 5, on the 39 queries that have an answer:
+57 queries on the news of 12 to 28 December, judged by type of query: see [eval/](../../eval/README.md).
+The variants were compared on the snapshot of 12 to 21 December, with the 39 queries it could answer:
 
 | | p@5 | p@10 |
 |---|---|---|

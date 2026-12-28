@@ -5,11 +5,11 @@ questions whose answer we know, and count the good results.
 
 ```mermaid
 flowchart LR
-    N["real news,<br/>12 to 21 December"] -->|"written once"| Q["<b>queries.jsonl</b><br/>42 queries, 6 types"]
+    N["real news,<br/>12 to 28 December"] -->|"written once"| Q["<b>queries.jsonl</b><br/>57 queries, 6 types"]
     Q --> E["the engine,<br/>one variant"]
     E --> R["first 10 results<br/>of each query"]
     R -->|"never seen before"| J["<b>judge</b><br/>relevant or not?<br/>blind to the variant"]
-    J --> G["<b>judgments.jsonl</b><br/>1 606 answers"]
+    J --> G["<b>judgments.jsonl</b><br/>1 872 answers"]
     R --> M["<b>scores</b><br/>by type of query"]
     G --> M
     M -->|"keep the best,<br/>try another variant"| E
@@ -27,9 +27,9 @@ To try another setting: `uv run searchart eval --set w_recency=2`.
 
 ## The queries
 
-42 queries on real news of 12 to 21 December 2026, written from the news before looking at the
+57 queries on real news of 12 to 28 December 2026, written from the news before looking at the
 engine's results. For each one, `event` says what a relevant article is about, and `references`
-lists 1 to 4 articles that a news search engine returned for it, with their URL. One query is an
+lists up to 4 articles that a news search engine returned for it, with their URL. One query is an
 exception: `french riots` was kept because the V0 failed on it.
 
 | Type | What it tests | Example |
@@ -40,6 +40,11 @@ exception: `french riots` was kept because the V0 failed on it.
 | paraphrase | an event told without its usual words | `japanese monetary tightening` |
 | broad | a theme with several stories | `central bank interest rate decisions` |
 | abstain | gibberish, or an event outside the dates: nothing should come back | `qwxz plorb` |
+
+They come in two groups (`split`):
+- **tuned** (42): the queries used to choose the settings.
+- **held-out** (15): written later, when 21 to 28 December were added, and committed before the
+  engine ever ran on them. No setting was changed after seeing their results.
 
 ## The scores
 
@@ -66,27 +71,38 @@ then added to `judgments.jsonl` with who judged it (`by`). A human judgment wins
 - In every case: a page that is not an article (a tag page, a list of headlines, a live index) is
   not relevant.
 
-1 606 results are judged, all by Claude Sonnet (`by: claude-sonnet`), blind to the variant that
+1 872 results are judged, all by Claude Sonnet (`by: claude-sonnet`), blind to the variant that
 found them, in batches pooled from every variant measured. They are not checked by a human yet:
 judges disagree on borderline cases (a roundup that leads with another country, a preview written
 before the event), and a judgment `by: human` overrides them.
 
 ## Results
 
-`make eval` on the snapshot, with the engine as configured:
+`make eval` on the snapshot of 12 to 28 December, with the engine as configured:
 
 ```
 type             queries    p@5   p@10  found@5    reference@10  unjudged
-keywords               9   0.98   0.89     1.00       0.00 of 5         0
-entity                 8   0.90   0.93     1.00       0.00 of 5         0
-question               8   1.00   0.99     1.00       0.00 of 3         0
-paraphrase             8   0.65   0.69     1.00       0.33 of 3         0
-broad                  6   0.93   0.90     1.00       0.00 of 4         0
-abstain                3   nothing returned for 0.67 of them, 3.3 results on average
-all but abstain       39   0.89   0.88     1.00      0.05 of 20         0
+keywords              12   0.88   0.83     1.00       0.00 of 8         0
+entity                11   0.98   0.92     1.00       0.00 of 6         0
+question              11   0.98   0.94     1.00       0.00 of 6         0
+paraphrase            11   0.62   0.60     0.91       0.17 of 6         0
+broad                  8   0.90   0.88     1.00       0.00 of 4         0
+abstain                4   nothing returned for 0.50 of them, 5.0 results on average
+all but abstain       53   0.87   0.83     0.98      0.03 of 30         0
+tuned                 39   0.88   0.85     1.00      0.05 of 20         0
+held-out              14   0.86   0.76     0.93      0.00 of 10         0
 ```
 
-The variants measured to get there, on the same snapshot, every result judged:
+**The held-out queries score almost the same at 5 (0.86 against 0.88),** so the settings are not
+fitted to the queries they were chosen on. Two misses are worth knowing:
+- `chatbot maker halts in-house system that got online without permission` finds nothing, although
+  the base has the story (*OpenAI Suspends Experimental Model After AI Agents Go Rogue*): the query
+  shares no word with it, and the vectors do not see that they mean the same.
+- `india coal mine blast` now puts another, more recent mine blast in India first: freshness wins
+  over the event the query was written for.
+
+The variants measured to get there, on the snapshot of 12 to 21 December, with the 39 tuned queries
+that have an answer, every result judged:
 
 | Variant | p@5 | p@10 | paraphrase p@5 |
 |---|---|---|---|
@@ -106,17 +122,15 @@ The variants measured to get there, on the same snapshot, every result judged:
   removing freshness cost 0.03. The V0 values stay.
 - **A larger reranker**, `bge-reranker-base` (1 GB), reached 0.90 at 5 and 0.78 on paraphrases on 30
   candidates, at 650 ms a search instead of 140 ms.
-- **reference@10 stays low** (1 query in 20): the articles a news search engine puts first come from
+- **reference@10 stays low** (1 query in 30): the articles a news search engine puts first come from
   BBC, Reuters or Al Jazeera, and ours are as relevant but from other outlets. The engine has no
   notion of outlet authority.
-- **abstain:** the out-of-window query (`paris 2024 olympics opening ceremony`) still returns
-  articles that mention Paris 2024; nothing in the text says they are about the past.
+- **abstain:** gibberish gets nothing, but the two events outside the dates (Paris 2024, the 2022 World
+  Cup final) still return articles that mention them; nothing in the text says they are about the past.
 
 ## Limits
 
 - **No human check yet.** Every judgment comes from one LLM.
 - **Small set.** On 39 queries, a gap of 0.03 means nothing; read 0.83 to 0.89 as a clear gain, not
-  as two exact figures.
-- **Tuned and scored on the same queries.** The variant was chosen on the queries that score it, so
-  0.89 is a little optimistic. New queries, written later, would tell by how much.
+  as two exact figures. The 14 held-out queries are fewer still: one of them weighs 0.07.
 - **Relevance only.** The scores do not say whether a better or fresher article was missed.

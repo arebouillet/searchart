@@ -12,7 +12,7 @@ depth goes into the offline data pipeline: collecting, cleaning, grouping copies
 | Measurements and details | [appendix.md](appendix.md) |
 
 Everything in these pages is decided. The search settings and the reranker were chosen on an
-evaluation set of 42 queries ([eval](../../eval/README.md)).
+evaluation set of 42 queries, then checked on 15 new ones ([eval](../../eval/README.md)).
 
 ## Glossary
 
@@ -51,12 +51,12 @@ One endpoint, `GET /search?q=<free text>`, returns the 5 most relevant articles 
 
 - 4 fields per result: `title`, `url`, `source` (the outlet name, else its domain) and
   `published_at`. More may come later.
-- Served with FastAPI. Latency is measured and reported, not a target: about 0.25 s a search on a
-  laptop, 0.14 s of it re-ranking ([Ranking](04-ranking.md#steps)).
+- Served with FastAPI. Latency is measured and reported, not a target: about 0.3 s a search on a
+  laptop, 0.2 s of it re-ranking ([Ranking](04-ranking.md#steps)).
 
 ## Constraints
 
-- **English news from 2026-12-12 00:00 to 2026-12-21 17:00 UTC,** taken once and replayed as GDELT's
+- **English news from 2026-12-12 00:00 to 2026-12-28 14:00 UTC,** taken once and replayed as GDELT's
   15-minute batches, the way a production pipeline would consume them. The repo README states the
   range and what production would change: depth of history, freshness, volume.
 - **No LLM at query time.** The MVP has no LLM step at all; the reranker is a 22M-parameter
@@ -93,7 +93,8 @@ repo README.
 ## What the evaluation decided
 
 Measured on 42 queries judged by type ([eval](../../eval/README.md)): precision at 5 went from 0.82
-(the V0) to 0.89.
+(the V0) to 0.89, on the snapshot of 12 to 21 December. On the final snapshot it is 0.88 on the same
+queries, and 0.86 on 14 new ones never used for tuning.
 1. **Listing pages out, in silver:** tag, author and archive pages ranked high on people and
    companies; dropping them took those queries from 0.78 to 0.85.
 2. **Abstention:** gibberish gets no result ([Retrieval § 1](03-retrieval.md#1-two-searches-one-list)).
@@ -103,10 +104,10 @@ Measured on 42 queries judged by type ([eval](../../eval/README.md)): precision 
 ## Improvements, after the V0
 
 - **First, a small frozen gold for regression tests,** the base for improving the engine further. CI
-  runs the unit tests only, and `make eval` needs the full 2 GB database. A few thousand articles
+  runs the unit tests only, and `make eval` needs the full 3.5 GB database. A few thousand articles
   (those already judged, plus random ones as noise), published with the Release, would let CI load
   them with the real code and models, run the evaluation on every pull request and fail when a score
-  drops. Finding an article among a few thousand is easier than among 961,339, so it would catch
+  drops. Finding an article among a few thousand is easier than among 1.5 million, so it would catch
   regressions, not replace `make eval`.
 - **Live ingestion:** run `ingest_slot` from a 15-minute DAG, retrying a missing GKG file for up to
   an hour.
@@ -119,7 +120,7 @@ Measured on 42 queries judged by type ([eval](../../eval/README.md)): precision 
   column, and rebuild silver and gold by themselves when it changes. A hash of the code, not the git
   commit: a squash merge changes the commit, not the code.
 - **Outlet authority:** the articles a news search engine puts first (BBC, Reuters, Al Jazeera)
-  reach our top 10 for 1 query in 20 (`reference@10`): the engine knows nothing of the outlet. A
+  reach our top 10 for 1 query in 30 (`reference@10`): the engine knows nothing of the outlet. A
   score per outlet, built in the pipeline, would weigh them.
 - **A stronger reranker or encoder:** `bge-reranker-base` gains a few points on paraphrases for
   650 ms a search; a transformer encoder (`bge-small-en-v1.5`) needs 2 hours of CPU per build.

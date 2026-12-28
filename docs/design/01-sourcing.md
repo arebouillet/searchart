@@ -1,6 +1,6 @@
 # 01 · Sourcing
 
-Sourcing collects English news over the dates set in the config (12 to 21 December 2026 in the snapshot),
+Sourcing collects English news over the dates set in the config (12 to 28 December 2026 in the snapshot),
 cleans it, groups the copies of the same dispatch and hands the documents to Storage, 15 minutes of
 news at a time. Transforms use Polars; silver and gold are Parquet files. Measurements and GDELT details are
 in the [appendix](appendix.md#sourcing).

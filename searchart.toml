@@ -1,7 +1,7 @@
 # English news, from start to end: the slots start in [start, end), UTC.
 [window]
 start = 2026-12-12T00:00:00Z
-end = 2026-12-21T17:00:00Z
+end = 2026-12-28T14:00:00Z
 
 [paths]
 data = "data"
@@ -14,7 +14,7 @@ revision = "6fc8051fab2a1e0ee76689cf08c853792ac285e7"
 # The snapshot already built, published as a GitHub Release: `make build-from-snapshot` downloads it.
 [snapshot]
 repo = "arebouillet/searchart"
-tag = "snapshot-2026-12-21"
+tag = "snapshot-2026-12-28"
 
 # Retrieval and ranking: V0 values, to tune on the evaluation set. See docs/design/03 and 04.
 # A cross-encoder: reads the query with each of the first candidates of both searches and scores

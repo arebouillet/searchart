@@ -11,8 +11,8 @@ writes it one 15-minute batch at a time; the API opens it read-only.
 
 ## Why
 
-- **One file, no server.** A tester downloads one asset (663 MiB compressed, 2.05 GiB on disk for
-  12 to 21 December) and calls `/search`. Python's standard library reads it.
+- **One file, no server.** A tester downloads one asset (1.0 GiB compressed, 3.2 GiB on disk for
+  12 to 28 December) and calls `/search`. Python's standard library reads it.
 - **SQLite covers the contract natively:** idempotent upsert on `url_norm`, BM25 with one weight
   per field (FTS5), filters, joins, and one transaction per batch.
 - **No ANN index at this size.** At 1M docs an exact scan in numpy takes 30 ms, with a recall of
@@ -53,8 +53,8 @@ One transaction per 15-minute batch of gold rows:
 4. **Mark the batch in `batches` and commit.** The batch is searchable at once: nothing to
    retrain, merge or optimize. A second run loads only the batches not marked yet.
 
-Measured on 12 to 21 December: 932 batches, 961,339 documents in 172 s, embeddings included. The
-file is 2.05 GiB: `docs` 977 MiB, `vectors` 538 MiB (512 dimensions), the full-text index 221 MiB,
+Measured on 12 to 28 December: 1,592 batches, 1,515,078 documents in about 5 minutes, embeddings
+included. The file is 3.2 GiB: `docs` 1.5 GiB, `vectors` 848 MiB (512 dimensions), the full-text index 349 MiB,
 the rest in `clusters` and the indexes. A full rebuild replays every batch with `load_batch`.
 
 ## Read path: what Storage gives Retrieval
@@ -67,19 +67,19 @@ the rest in `clusters` and the indexes. A full rebuild replays every batch with 
 | Whole search, top 5, without the reranker | | 52 / 89 ms |
 
 Each search returns 200 candidates, so that 5 distinct stories remain after keeping one
-article per story. These are benchmark numbers; on the final snapshot a search takes about 110 ms,
-and 250 ms with the [reranker](04-ranking.md#steps).
+article per story. These are benchmark numbers; on the final snapshot a search takes about 100 ms,
+and 300 ms with the [reranker](04-ranking.md#steps).
 
 ## Packaging
 
-- **Release assets:** `searchart.db.zst` (663 MiB), `gold.tar.zst` (395 MiB: the gold
+- **Release assets:** `searchart.db.zst` (1.0 GiB), `gold.tar.zst` (617 MiB: the gold
   Parquet files and the dedup state) and `SHA256SUMS`.
 - **`make snapshot`:** merges the full-text index segments, copies the file without free pages
   (`VACUUM INTO`), compresses both assets with zstd level 9 and writes the checksums (25 s).
 - **`make build-from-snapshot`:** fetches the assets through the GitHub API, checks the checksums,
   then unpacks them with Python's standard library. A file that fails its checksum is deleted.
 - **At API start:** the API refuses to run if `snapshot_meta` names another embedding model than
-  its own, then loads the vectors into RAM as float32: 1.8 GiB and about 10 s. A
+  its own, then loads the vectors into RAM as float32: 2.9 GiB and about 15 s. A
   search over them takes 30 ms; numpy has no fast product on int8 or float16 (550 ms measured).
 
 ## Left out of the MVP
