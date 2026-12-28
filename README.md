@@ -108,11 +108,11 @@ Each page gives the details of its choices, and what was tried instead.
 on those written after the settings were chosen.
 
 | | Relevant articles in the first 5 |
-|---|---|
+|---|--:|
 | Keywords alone (BM25) | 72 % |
 | Meaning alone (vectors) | 75 % |
 | Both | 78 % |
-| **Both, then the cross-encoder** | **87 %** |
+| ✅ **Both, then the cross-encoder** | **87 %** |
 
 Two limits to know: queries that avoid the usual words of an event only reach 60 %, and the answers were judged by an
 LLM that no human has checked yet. [How it is measured](docs/05-evaluation.md).

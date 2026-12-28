@@ -41,13 +41,13 @@ already in the results.
 - **A cross-encoder over both searches.** This is the step that helps most (share of relevant results in the
   first 5, on [53 queries](05-evaluation.md)):
 
-  | Type of query | Without | With |
-  |---|---|---|
-  | keywords | 82 % | 88 % |
-  | entity | 80 % | 98 % |
-  | question | 95 % | 98 % |
-  | paraphrase | 53 % | 60 % |
-  | broad | 85 % | 90 % |
+  | Type of query | Without | ✅ **With** |
+  |---|--:|--:|
+  | keywords | 82 % | **88 %** |
+  | entity | 80 % | **98 %** |
+  | question | 95 % | **98 %** |
+  | paraphrase | 53 % | **60 %** |
+  | broad | 85 % | **90 %** |
   | **all** | **78 %** | **87 %** |
 
   It costs about 200 ms: a search takes 300 ms instead of 100. Remove `[rerank]` from `searchart.toml` to turn it

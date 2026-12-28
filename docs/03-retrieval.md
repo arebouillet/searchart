@@ -21,7 +21,10 @@ flowchart LR
 |---|---|---|
 | Good at | exact terms, rare words | the same topic in other words |
 | Bad at | a query without the words of the article | an exact term, when many articles are close in meaning |
-| How | the full-text index finds the articles with any word of the query, but the common ones (*the*, *who*…); BM25 puts first those with the most, and the rarest, of them | the query becomes 512 numbers, compared with those of every article |
+
+- **BM25:** the full-text index finds the articles with any word of the query, but the common ones (*the*, *who*…).
+  BM25 puts first those with the most, and the rarest, of them.
+- **Vectors:** the query becomes 512 numbers, compared with those of every article.
 
 **An example.** For `Japanese monetary tightening`, BM25 puts first an article on Indian stocks and
 *global monetary tightening*; the vectors put first *Bank of Japan raises interest rates to 31-year high*.
@@ -34,8 +37,8 @@ query is in the index (`qwxz plorb`), they must be very close (a cosine of 0.7) 
 - **Hybrid rather than one search.** Share of relevant results in the first 5, on
   [53 queries](05-evaluation.md):
 
-  | | BM25 alone | Vectors alone | Both |
-  |---|---|---|---|
+  | | BM25 alone | Vectors alone | ✅ **Both** |
+  |---|--:|--:|--:|
   | Before the cross-encoder | 72 % | 75 % | **78 %** |
   | After it | not measured | 86 % | **87 %** |
 

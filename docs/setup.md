@@ -17,7 +17,7 @@
 There are two ways, and both end with `data/searchart.db` and `data/gold/`. Each one first deletes
 these two, so you can switch from one to the other.
 
-| | `make build-from-snapshot` | `make build-from-gdelt` |
+| | ✅ `make build-from-snapshot` | `make build-from-gdelt` |
 |---|---|---|
 | For | testing the engine: **start here** | seeing the pipeline run, or other dates |
 | What it does | downloads the data already built, checks its checksums, unpacks it | downloads the raw GDELT files and runs the whole pipeline |

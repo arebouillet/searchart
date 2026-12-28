@@ -62,7 +62,7 @@ From 0 (worst) to 1 (best). A missing or unjudged result counts as not relevant.
 `make eval` on the published snapshot, every result judged (the 4 abstain queries are apart):
 
 | Queries | Count | p@5 | p@10 | found@5 |
-|---|---|---|---|---|
+|---|--:|--:|--:|--:|
 | keywords | 12 | 0.88 | 0.83 | 1.00 |
 | entity | 11 | 0.98 | 0.92 | 1.00 |
 | question | 11 | 0.98 | 0.94 | 1.00 |
@@ -83,13 +83,13 @@ From 0 (worst) to 1 (best). A missing or unjudged result counts as not relevant.
 Same database, same 53 queries. The engine's row comes from `make eval`; the others were run once, with a script
 that is not in the repo:
 
-| Variant | p@5 | p@10 | paraphrase p@5 |
-|---|---|---|---|
+| Variant | p@5 | p@10 | p@5 on paraphrases |
+|---|--:|--:|--:|
 | BM25 alone | 0.72 | 0.71 | 0.27 |
 | Vectors alone | 0.75 | 0.75 | 0.42 |
 | Both, merged by rank | 0.78 | 0.77 | 0.53 |
-| **Both, then the cross-encoder (the engine)** | **0.87** | **0.83** | **0.60** |
 | Vectors alone, then the cross-encoder | 0.86 | 0.82 | 0.69 |
+| ✅ **Both, then the cross-encoder (the engine)** | **0.87** | **0.83** | **0.60** |
 
 Once the cross-encoder is there, the words and the meaning together score the same as the meaning alone: better
 on entities (0.98 against 0.93), worse on paraphrases. These gaps are small for so few queries. The engine stays

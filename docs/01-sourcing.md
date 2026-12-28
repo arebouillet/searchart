@@ -75,10 +75,10 @@ One Parquet file per slot, in `data/gold/`.
 - **GDELT rather than CC-NEWS** (Common Crawl's news pages, with their full text). Both were tested on
   the same day with the same 30 searches:
 
-  | | GDELT | CC-NEWS |
-  |---|---|---|
-  | English articles per day | 137,000 | 66,000 |
-  | Download for one week, estimated from that day | ≈ 4 GB | ≈ 85 GB |
+  | | ✅ **GDELT** | CC-NEWS |
+  |---|--:|--:|
+  | English articles per day | **137,000** | 66,000 |
+  | Download for one week, estimated from that day | **≈ 4 GB** | ≈ 85 GB |
   | Good results in the top 5 of a keyword search | **73–78 %** | 68–73 % |
 
   With less text per article, GDELT finds at least as many good articles, for a download 20 times
