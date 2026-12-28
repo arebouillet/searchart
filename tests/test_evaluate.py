@@ -1,6 +1,6 @@
 import pytest
 
-from searchart.evaluate import evaluate, judgment_map, parse_overrides
+from searchart.evaluate import evaluate, format_table, judgment_map, parse_overrides
 from searchart.search import Settings
 
 
@@ -114,3 +114,17 @@ def test_the_table_has_one_line_per_query_type_and_one_for_all_but_abstain():
 
     assert [line.split()[0] for line in lines[1:]] == ["keywords", "entity", "abstain", "all"]
     assert "0.20" in lines[1]
+
+
+def test_the_queries_never_used_for_tuning_are_also_scored_apart():
+    queries = [query("q1", "floods") | {"split": "tuned"}, query("q2", "storm") | {"split": "held-out"},
+               query("q3", "qwxz", "abstain") | {"split": "held-out"}]
+    search = search_returning({"floods": [result("https://site0.com/a")], "storm": [result("https://site1.com/a")]})
+    judgments = judgment_map([{"query_id": "q1", "url": "https://site0.com/a", "relevant": True, "by": "claude"},
+                              {"query_id": "q2", "url": "https://site1.com/a", "relevant": False, "by": "claude"}])
+
+    report = evaluate(queries, search, no_story, judgments)
+
+    assert report["by_split"]["tuned"]["p@5"] == pytest.approx(1 / 5)
+    assert report["by_split"]["held-out"] | {"p@5": 0.0, "queries": 1} == report["by_split"]["held-out"]
+    assert [line.split()[0] for line in format_table(report).splitlines()][-2:] == ["tuned", "held-out"]
