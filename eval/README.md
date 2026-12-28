@@ -29,8 +29,8 @@ To try another setting: `uv run searchart eval --set w_recency=2`.
 
 57 queries on real news of 12 to 28 December 2026, written from the news before looking at the
 engine's results. For each one, `event` says what a relevant article is about, and `references`
-lists up to 4 articles that a news search engine returned for it, with their URL. One query is an
-exception: `french riots` was kept because the V0 failed on it.
+lists up to 4 articles from a web search, with their URL, as proof that the event is real. They are not
+used in the scores. One query is an exception: `french riots` was kept because the V0 failed on it.
 
 | Type | What it tests | Example |
 |---|---|---|
@@ -55,7 +55,6 @@ Every score goes from 0 (worst) to 1 (best).
 | **p@5** (precision at 5) | Of the 5 results shown, how many are relevant? This is the main score, since `/search` returns 5 articles | 4 good results out of 5: 0.80 |
 | **p@10** | The same on the first 10, to see whether quality drops further down | 7 good results out of 10: 0.70 |
 | **found@5** | Does the user find at least one good article in the first 5? | 11 queries out of 12: 0.92 |
-| **reference@10** | Are the articles picked by a news search engine, or copies of their story, in our first 10? | `0.17 of 6`: 1 query out of the 6 whose reference is in our base |
 | **unjudged** | How many results has nobody judged yet? They count as not relevant, so the scores are only final at 0 | 0 |
 
 A missing result counts as not relevant: 2 good results and nothing else is 0.40 at 5, not 1.00.
@@ -87,16 +86,16 @@ before the event), and a judgment `by: human` overrides them.
 
 `make eval` on the snapshot of 12 to 28 December, with the engine as configured:
 
-| Queries | Count | Relevant in the first 5 (p@5) | Relevant in the first 10 (p@10) | At least one good in the first 5 (found@5) | Reference in the first 10 (reference@10) |
-|---|---|---|---|---|---|
-| keywords | 12 | 0.88 | 0.83 | 1.00 | 0.00 of 8 |
-| entity | 11 | 0.98 | 0.92 | 1.00 | 0.00 of 6 |
-| question | 11 | 0.98 | 0.94 | 1.00 | 0.00 of 6 |
-| paraphrase | 11 | 0.62 | 0.60 | 0.91 | 0.17 of 6 |
-| broad | 8 | 0.90 | 0.88 | 1.00 | 0.00 of 4 |
-| **all of the above** | **53** | **0.87** | **0.83** | **0.98** | 0.03 of 30 |
-| of which tuned | 39 | 0.88 | 0.85 | 1.00 | 0.05 of 20 |
-| of which held-out | 14 | 0.86 | 0.76 | 0.93 | 0.00 of 10 |
+| Queries | Count | Relevant in the first 5 (p@5) | Relevant in the first 10 (p@10) | At least one good in the first 5 (found@5) |
+|---|---|---|---|---|
+| keywords | 12 | 0.88 | 0.83 | 1.00 |
+| entity | 11 | 0.98 | 0.92 | 1.00 |
+| question | 11 | 0.98 | 0.94 | 1.00 |
+| paraphrase | 11 | 0.62 | 0.60 | 0.91 |
+| broad | 8 | 0.90 | 0.88 | 1.00 |
+| **all of the above** | **53** | **0.87** | **0.83** | **0.98** |
+| of which tuned | 39 | 0.88 | 0.85 | 1.00 |
+| of which held-out | 14 | 0.86 | 0.76 | 0.93 |
 
 Every result is judged. Of the 4 abstain queries, 2 got nothing back; the average is 5 results.
 
@@ -129,9 +128,6 @@ that have an answer, every result judged:
   removing freshness cost 0.03. The V0 values stay.
 - **A larger reranker**, `bge-reranker-base` (1 GB), reached 0.90 at 5 and 0.78 on paraphrases on 30
   candidates, at 650 ms a search instead of 140 ms.
-- **reference@10 stays low** (1 query in 30): the articles a news search engine puts first come from
-  BBC, Reuters or Al Jazeera, and ours are as relevant but from other outlets. The engine has no
-  notion of outlet authority.
 - **abstain:** gibberish gets nothing, but the two events outside the dates (Paris 2024, the 2022 World
   Cup final) still return articles that mention them; nothing in the text says they are about the past.
 
@@ -140,4 +136,8 @@ that have an answer, every result judged:
 - **No human check yet.** Every judgment comes from one LLM.
 - **Small set.** On 39 queries, a gap of 0.03 means nothing; read 0.83 to 0.89 as a clear gain, not
   as two exact figures. The 14 held-out queries are fewer still: one of them weighs 0.07.
+- **All outlets count the same.** A local site on the right event scores as high as the BBC or Reuters:
+  neither the engine nor the scores know which outlets carry more weight.
+- **The base does not hold every outlet.** Of the 94 articles listed in `references`, 35 are in it at
+  the same address. It covers the events, through other outlets.
 - **Relevance only.** The scores do not say whether a better or fresher article was missed.

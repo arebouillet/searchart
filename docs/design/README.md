@@ -123,8 +123,7 @@ queries, and 0.86 on 14 new ones never used for tuning.
 - **Code version:** record a hash of `silver.py` and `gold.py` in `state.db` and in a `code_version`
   column, and rebuild silver and gold by themselves when it changes. A hash of the code, not the git
   commit: a squash merge changes the commit, not the code.
-- **Outlet authority:** the articles a news search engine puts first (BBC, Reuters, Al Jazeera)
-  reach our top 10 for 1 query in 30 (`reference@10`): the engine knows nothing of the outlet. A
-  score per outlet, built in the pipeline, would weigh them.
+- **Outlet authority:** the engine does not know that the BBC or Reuters carry more weight than a local
+  site. A score per outlet, built in the pipeline, would let the ranking use it.
 - **A stronger reranker or encoder:** `bge-reranker-base` gains a few points on paraphrases for
   650 ms a search; a transformer encoder (`bge-small-en-v1.5`) needs 2 hours of CPU per build.

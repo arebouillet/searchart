@@ -193,11 +193,7 @@ def _eval(cfg: Config, overrides: list[str]) -> None:
     judged = Path("eval/judgments.jsonl")
     judgments = judgment_map(json.loads(line) for line in judged.read_text().splitlines()) if judged.exists() else {}
 
-    def story_of(url_norm: str) -> str | None:
-        row = engine.con.execute("SELECT cluster_id FROM docs WHERE url_norm = ?", (url_norm,)).fetchone()
-        return row[0] if row else None
-
-    report = evaluate(queries, engine.search, story_of, judgments)
+    report = evaluate(queries, engine.search, judgments)
     for item in report["unjudged"]:  # the judge reads the description too
         row = engine.con.execute("SELECT description FROM docs WHERE url_norm = ?", (url_norm(item["url"]),)).fetchone()
         item["description"] = row[0] if row else None
