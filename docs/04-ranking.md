@@ -2,8 +2,8 @@
 
 # 4. Ranking
 
-> Read the 50 candidates closely, put the relevant and fresh ones first, and never show the same story
-> twice.
+> Read the 50 candidates closely, put the relevant and fresh ones first, and never show two copies of a
+> story.
 
 Code: `rerank.py` and `search.py` (`_rerank`, `_rank`), in `src/searchart/`.
 
@@ -17,10 +17,10 @@ flowchart LR
     D --> T["5 articles"]
 ```
 
-**1. The cross-encoder gives the relevance.** Retrieval compares a query and an article that were each
-summarized apart. The cross-encoder reads **both together**, so it tells an article on the *Transnistria
+**1. The cross-encoder gives the relevance.** Retrieval never reads the query and an article
+together. The cross-encoder does, with the article's title and description (not its names), so it can tell an article on the *Transnistria
 presidential election* from one on troops near Transnistria. It is far too slow for a million articles, but
-fine for 50: about 200 ms on a laptop CPU. The model, `ms-marco-MiniLM-L-6`, is small (80 MB) and only
+fine for 50: about 200 ms on a laptop CPU. The model, `ms-marco-MiniLM-L-6`, is small (90 MB) and only
 gives a score: it is not an LLM.
 
 **2. Two boosts adjust it.**
@@ -29,11 +29,12 @@ gives a score: it is not an LLM.
 score = relevance × (1 + freshness + 0.05 × ln(story size))
 ```
 
-- **Freshness** goes from 1 for an article of the last hour to 0.5 two days earlier and 0.09 a week
-  earlier. The freshest article can double its score.
-- **Story size** is a small push for stories that many sites republished: a third more for 600 copies.
+- **Freshness** is 1 for an article published now, 0.5 if it is 2 days old, 0.09 if it is a week old. It can
+  double a score.
+- **Story size** is a small push for stories that many sites republished: it adds 0.32 for 600 copies.
 
-**3. Duplicates go.** Only the best article of each story is kept, then the best of each site.
+**3. Duplicates go.** From the best score down, an article is skipped if its story or its site is
+already in the results.
 
 ## Choices
 
@@ -52,16 +53,18 @@ score = relevance × (1 + freshness + 0.05 × ln(story size))
   It costs about 200 ms: a search takes 300 ms instead of 100. Remove `[rerank]` from `searchart.toml` to turn it
   off.
 - **Freshness weighs a lot,** because this is a news engine. Tried while tuning, twice the weight let fresh
-  but off-topic articles in, and no freshness at all lost 3 points.
+  but off-topic articles in, and removing it did no better.
 - **"Now" is the end of the snapshot** (28 December, 14:00 UTC), not the real time: the data is frozen.
 - **Half the bonus for a doubtful date.** For 36 % of the articles, we only know when GDELT saw the page: about
   2 hours late for a fresh article, wrong for an old page seen again.
-- **One result per site,** so that a network of sites cannot fill the page.
+- **One result per site,** so that a single site cannot fill the page.
 
 ## What could be better
 
 - **Freshness can win over the event asked for:** `india coal mine blast` now puts a more recent blast first.
   The bonus could depend on the query.
+- **Dates in the future:** 127 articles are dated after the end of the snapshot, up to 2028, and get the full
+  freshness bonus. Sourcing should fall back on the time GDELT saw them.
 - **Outlet authority:** the engine does not know that the BBC or Reuters carry more weight than a local site.
   A score per outlet, built in the pipeline, would let the ranking use it.
 - **A larger cross-encoder:** in an early trial, `bge-reranker-base` (1 GB) helped mostly on paraphrases,

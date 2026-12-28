@@ -1,8 +1,8 @@
 # searchart
 
-A news search engine: type anything, get the 5 most relevant articles, with their title, URL, source and date.
+A news search engine: type anything, get up to 5 relevant articles, with their title, URL, source and date.
 
-It searches **1.5 million English articles**, published by [GDELT](https://www.gdeltproject.org/) from 12 to 28
+It searches **1.5 million English articles**, listed by [GDELT](https://www.gdeltproject.org/) from 12 to 28
 December 2026. A data pipeline prepares them offline; the search combines keywords, meaning and a small model that
 re-reads the best candidates. No LLM runs at search time, and everything runs on a laptop.
 
@@ -20,7 +20,7 @@ You need [uv](https://docs.astral.sh/uv/), 1.7 GB to download, 10 GB of disk and
 ```sh
 git clone https://github.com/arebouillet/searchart.git && cd searchart
 make build-from-snapshot   # installs the dependencies, downloads the data
-make serve                 # starts the API, ready in about 15 s
+make serve                 # starts the API (about 15 s; the first start also downloads the models)
 ```
 
 Then, in another terminal:
@@ -87,11 +87,12 @@ A fifth page, **[Evaluation](docs/05-evaluation.md)**, measures whether the resu
   second. So the pipeline prepares everything, and the API only reads.
 - **GDELT as the source.** Against Common Crawl's news dataset, it found at least as many good articles for a download
   20 times smaller.
-- **Raw files kept, then three clean steps.** Any rule can change and be replayed without downloading again.
+- **Raw files kept, then cleaned in two steps.** Any rule can change and be replayed without downloading again.
 - **One SQLite file.** Nothing to install or to run next to the API, and one file to share.
-- **Words and meaning.** Keywords are best on names, vectors on ideas; each misses what the other finds.
-- **A second, closer reading.** The cross-encoder is what improves the results most: from 78 % to 87 % of relevant
-  articles.
+- **Words and meaning.** Keywords need the words of the article; vectors find the same idea told otherwise. The engine
+  asks both.
+- **A second, closer reading.** The cross-encoder is what improves the results most: the share of relevant articles goes
+  from 78 % to 87 %.
 
 Each page gives the details of its choices, and what was tried instead.
 
@@ -103,8 +104,8 @@ Each page gives the details of its choices, and what was tried instead.
 
 ## Does it work?
 
-`make eval` asks 57 questions written from real news and counts the good answers. **87 % of the 5 articles shown are
-relevant**, and 86 % on the questions written after the settings were chosen.
+`make eval` runs 57 test queries. On the 53 that have an answer, **87 % of the first 5 results are relevant**, and 86 %
+on those written after the settings were chosen.
 
 | | Relevant articles in the first 5 |
 |---|---|
@@ -122,7 +123,7 @@ LLM that no human has checked yet. [How it is measured](docs/05-evaluation.md).
    ([Evaluation](docs/05-evaluation.md#what-could-be-better)).
 2. **Understand paraphrases:** a stronger embedding model ([Retrieval](docs/03-retrieval.md#what-could-be-better)).
 3. **Know the outlets:** give more weight to those with authority ([Ranking](docs/04-ranking.md#what-could-be-better)).
-4. **Go live:** a job every 15 minutes, and an index that grows while the API runs
+4. **Go live,** as the note above describes
    ([Sourcing](docs/01-sourcing.md#what-could-be-better), [Storage](docs/02-storage.md#what-could-be-better)).
 
 ## Documentation

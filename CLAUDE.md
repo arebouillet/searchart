@@ -19,7 +19,7 @@ The online part (`/search`) stays simple, and its quality is measured.
 - **`make build-from-snapshot`** (1.7 GB): downloads the snapshot already built, published as a
   GitHub Release, and unpacks it into `data/`. This is the way to test the engine: the ingestion
   was already run, nobody needs to run it again.
-- **`make build-from-gdelt`** (6.9 GB for the snapshot's dates, then about 12 minutes of processing): downloads the
+- **`make build-from-gdelt`** (7.4 GB for the snapshot's dates, then about 12 minutes of processing): downloads the
   raw GDELT files and runs the whole pipeline (fetch, process, load) on the dates of
   `searchart.toml`. Only to see the pipeline run, or to build other dates.
 - Each one first deletes what the other wrote in `data/`. Both must keep working.

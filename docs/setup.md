@@ -7,21 +7,22 @@
 ## 1. Requirements
 
 - [uv](https://docs.astral.sh/uv/); it installs Python 3.14 and the dependencies.
-- 1.7 GB to download and 10 GB of free disk.
+- 1.7 GB to download and 10 GB of free disk (15 GB to rebuild from GDELT).
 - RAM: 3 GB for the vectors, up to 6 GB in all while the API starts. Tight on an 8 GB machine.
+- If GitHub answers 404 (private repository): run `gh auth login`, or set `GITHUB_TOKEN`. The download uses it.
 - Only for `make explore`: the [DuckDB](https://duckdb.org/) CLI (`brew install duckdb`).
 
 ## 2. Get the data
 
-There are two ways, and both write the same thing into `data/`. Each one first deletes what the other
-wrote, so you can switch from one to the other.
+There are two ways, and both end with `data/searchart.db` and `data/gold/`. Each one first deletes
+these two, so you can switch from one to the other.
 
 | | `make build-from-snapshot` | `make build-from-gdelt` |
 |---|---|---|
 | For | testing the engine: **start here** | seeing the pipeline run, or other dates |
 | What it does | downloads the data already built, checks its checksums, unpacks it | downloads the raw GDELT files and runs the whole pipeline |
 | Dates | 2026-12-12 00:00 to 2026-12-28 14:00 UTC | `[window]` in `searchart.toml` |
-| Cost | 1.7 GB to download | 6.9 GB to download for these dates, then about 12 minutes of processing |
+| Cost | 1.7 GB to download | 7.4 GB to download for these dates, then about 12 minutes of processing |
 
 ## 3. Start the search
 
@@ -50,9 +51,9 @@ duckdb -init explore.sql data/explore.duckdb  # or a SQL shell
 ```
 
 ```sql
-SHOW TABLES;                      -- gold, then the tables of searchart.db
+SHOW TABLES;                      -- gold, and the tables of searchart.db
 DESCRIBE gold;
-SELECT title, outlet_name, cluster_size FROM gold ORDER BY cluster_size DESC LIMIT 5;
+SELECT published_at_source, count(*) FROM gold GROUP BY 1;   -- how many dates are precise
 
 SELECT * FROM snapshot_meta;      -- what built the database: dates, source, model
 SELECT c.size, d.title FROM clusters c JOIN docs d ON d.url_norm = c.cluster_id
@@ -77,7 +78,8 @@ It runs three steps, which also run on their own with `uv run searchart <step>`:
 GDELT files never change, so only the missing dates are downloaded.
 
 **To add dates without starting over,** move the end of `[window]` and run the three steps by hand:
-only the new slots are fetched, processed and loaded.
+only the new slots are processed and loaded. One exception: after `make build-from-snapshot`, which
+brings no raw files, `fetch` downloads every date again.
 
 The evaluation queries are about the news of 12 to 28 December 2026: on other dates, `make eval` means
 nothing.

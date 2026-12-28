@@ -9,7 +9,7 @@ build-from-snapshot: install  ## Quick, to test the engine: download the snapsho
 	rm -rf data/gold data/searchart.db
 	uv run searchart download
 
-build-from-gdelt: install  ## Slow, to see the pipeline run: rebuild from GDELT the dates in searchart.toml (6.9 GB)
+build-from-gdelt: install  ## Slow, to see the pipeline run: rebuild from GDELT the dates in searchart.toml (7.4 GB)
 	rm -rf data/silver data/gold data/searchart.db
 	uv run searchart fetch
 	uv run searchart process

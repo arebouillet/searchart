@@ -34,8 +34,8 @@ articles on the same topic get close numbers, even with other words.
 **Loading** goes slot by slot, one transaction each:
 1. insert the new articles; the ones already there are skipped, so loading twice changes nothing;
 2. compute and insert their vectors;
-3. update the size of the stories that got copies;
-4. mark the slot as loaded. It is searchable at once.
+3. record the size of each story of the slot;
+4. mark the slot as loaded.
 
 For 12 to 28 December: 1,515,078 articles in about 5 minutes, embeddings included.
 
@@ -46,22 +46,22 @@ For 12 to 28 December: 1,515,078 articles in about 5 minutes, embeddings include
 | `docs` | one row per article: the gold columns but `title_key` and `cluster_size` | 1.5 GiB |
 | `docs_fts` | the full-text index | 349 MiB |
 | `vectors` | `id` (that of `docs`) and `v`, 512 small integers | 848 MiB |
-| `clusters` | `cluster_id`, `size` | |
+| `clusters` | `cluster_id`, `size` | 92 MiB |
 | `snapshot_meta` | what built the file: dates, source, embedding model and its revision, vector scale | |
 | `batches` | the slots loaded, and how many articles each added | |
 
-The file is 3.2 GiB with its indexes.
+The file is 3.2 GiB, about 450 MiB of it in the indexes of these tables.
 
 ## Choices
 
 - **SQLite rather than a search server.** One file to download, nothing to install, and it does
   everything we need: keyword index, unique keys, transactions. It was compared with Tantivy, LanceDB,
-  DuckDB and two vector extensions on the same 1M documents
-  ([numbers](appendix.md#options-compared-at-1m-docs-m-2-bm25-fields-each-search-returns-50-candidates)).
-  Some are faster, but they need several files, a rebuild, or a server.
-- **No approximate vector index.** At 1M documents, comparing the query with every vector takes 30 ms and
-  misses almost nothing. The approximate indexes (HNSW) we tried were faster but missed 7 to 15 % of the
-  true best results.
+  DuckDB and two vector libraries on the same 1M documents
+  ([numbers](appendix.md#engines-compared)).
+  Some are faster, but they keep several files, or cost more to update after each slot.
+- **No approximate vector index.** In the benchmark (1M documents, 384 numbers per vector), comparing the
+  query with every vector took 30 ms and missed almost nothing. The approximate indexes (HNSW) were faster
+  but missed 7 to 23 % of the true best results, depending on their settings.
 - **`potion-retrieval-32M` as the embedding model.** It embedded 961,000 articles in under 3 minutes on
   a laptop CPU, where a transformer, `bge-small-en-v1.5`, took 2 h 10.
 - **Vectors stored as one-byte integers.** 4 times smaller for a recall of 0.994, and each file of the
@@ -74,10 +74,11 @@ The file is 3.2 GiB with its indexes.
 
 ## What could be better
 
-- **Memory:** the vectors take 2.9 GiB of RAM, because numpy is slow on one-byte integers. A vector
-  index that reads them directly would lower it.
-- **More history:** the scan grows with the number of articles. Past about 3M, an approximate index
-  becomes worth its loss ([measured](appendix.md#vector-precision-and-index-recall50-counted-with-ties-1m-docs-m)).
+- **Memory:** the vectors take 2.9 GiB of RAM, because numpy is slow on one-byte integers. A scan
+  that reads the bytes directly would need a quarter of it.
+- **More history:** the scan grows with the number of articles. With months of news, an approximate
+  index would become worth its loss
+  ([recall measured](appendix.md#vector-precision-and-approximate-indexes)).
 - **A served database:** in production, the API must see new articles while it runs. Here it serves a
   fixed file.
 - **Filters:** by date or by source. The columns are there, the API does not expose them.
